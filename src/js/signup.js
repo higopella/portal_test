@@ -56,9 +56,7 @@ async function handleSignupGoogleCredential(response) {
     const result = await callGasApi('authenticateGoogle', { idToken: response.credential });
     if (result.status === 'authenticated') {
       showProgressIndicator('登録済みのためホームへ移動しています...');
-      setUserLogin(true);
-      setUserRoles(result.user && Array.isArray(result.user.roles) ? result.user.roles : (result.user && result.user.role ? [result.user.role] : []));
-      recordLoginHistory();
+      applyAuthenticatedUser(result.user);
       window.location.replace('../');
       return;
     }
@@ -183,9 +181,7 @@ async function verifySignupOtp(event) {
         showToast(result.error || '確認コードを確認できません', 'error');
         return;
       }
-      setUserLogin(true);
-      setUserRoles(result.user && Array.isArray(result.user.roles) ? result.user.roles : (result.user && result.user.role ? [result.user.role] : []));
-      recordLoginHistory();
+      applyAuthenticatedUser(result.user);
       showToast('登録が完了しました');
       window.location.replace('../');
     } catch (error) {
@@ -208,9 +204,7 @@ async function finalizeSignupAsLoggedIn() {
   try {
     const result = await callGasApi('authenticateGoogle', { idToken: await getFreshIdToken() });
     if (result.status === 'authenticated') {
-      setUserLogin(true);
-      setUserRoles(result.user && Array.isArray(result.user.roles) ? result.user.roles : (result.user && result.user.role ? [result.user.role] : []));
-      recordLoginHistory();
+      applyAuthenticatedUser(result.user);
       showToast('登録が完了しました');
       window.location.replace('../');
       return true;

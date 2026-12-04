@@ -27,18 +27,28 @@ function renderHomeView() {
 
 document.addEventListener('DOMContentLoaded', async () => {
 	let hasAuthenticatedSession = false;
-	const checkingMessage = hasLoginHistory() ? ACCOUNT_CHECKING_MESSAGE : 'ログイン状態を確認しています...';
-	setLoginStatus(checkingMessage, 'loading');
-	showProgressIndicator(checkingMessage);
-	if (await getFirebaseUser()) {
-		showProgressIndicator(ACCOUNT_CHECKING_MESSAGE);
-		hasAuthenticatedSession = await verifySessionWithGas();
-		if (!hasAuthenticatedSession) {
+	// 同じタブで10分以内に確認済みなら、ホームに戻るたびにGASへ確認しない
+	if (checkUserLogin() && isSessionRecentlyVerified()) {
+		hasAuthenticatedSession = true;
+	} else {
+		const checkingMessage = hasLoginHistory() ? ACCOUNT_CHECKING_MESSAGE : 'ログイン状態を確認しています...';
+		setLoginStatus(checkingMessage, 'loading');
+		showProgressIndicator(checkingMessage);
+		try {
+			if (await getFirebaseUser()) {
+				showProgressIndicator(ACCOUNT_CHECKING_MESSAGE);
+				hasAuthenticatedSession = await verifySessionWithGas();
+				if (!hasAuthenticatedSession) {
+					showProgressIndicator(ACCOUNT_CHECK_FAILED_MESSAGE, 'error');
+					setLoginStatus(`${ACCOUNT_CHECK_FAILED_MESSAGE}。もう一度ログインしてください。`, 'error');
+				}
+			} else {
+				hideProgressIndicator();
+			}
+		} catch (error) {
 			showProgressIndicator(ACCOUNT_CHECK_FAILED_MESSAGE, 'error');
 			setLoginStatus(`${ACCOUNT_CHECK_FAILED_MESSAGE}。もう一度ログインしてください。`, 'error');
 		}
-	} else {
-		hideProgressIndicator();
 	}
 	if (hasAuthenticatedSession) hideProgressIndicator();
 	initializeGoogleLogin(hasAuthenticatedSession);
@@ -108,9 +118,7 @@ async function handleGoogleCredential(response) {
 		if (result.status === 'authenticated') {
 			hideProgressIndicator();
 			setLoginStatus('認証に成功しました。画面を準備しています...', 'success');
-			setUserLogin(true);
-			setUserRoles(result.user && Array.isArray(result.user.roles) ? result.user.roles : (result.user && result.user.role ? [result.user.role] : []));
-			recordLoginHistory();
+			applyAuthenticatedUser(result.user);
 			showToast('ログインしました');
 			renderHomeView();
 			return;
@@ -165,13 +173,6 @@ function calcNextMeeting() {
 	}
 }
 
-function getLocalDateString(date) {
-	const year = date.getFullYear();
-	const month = String(date.getMonth() + 1).padStart(2, '0');
-	const day = String(date.getDate()).padStart(2, '0');
-	return `${year}-${month}-${day}`;
-}
-
 async function initializeHomeScheduleCalendar() {
 	const host = document.querySelector('#main-section [data-schedule-calendar]');
 	if (!host) return;
@@ -183,15 +184,7 @@ async function initializeHomeScheduleCalendar() {
 		homeScheduleController = await initScheduleCalendar({
 			host,
 			defaultView: 'day',
-			loadEvents: async (start, end, forceRefresh) => {
-				const result = await callGasApi('getScheduleEvents', {
-					startDate: getLocalDateString(start),
-					endDate: getLocalDateString(end),
-					forceRefresh
-				});
-				if (!result.success) throw new Error(result.error || '予定の取得に失敗しました');
-				return { events: result.events, revision: result.revision, rooms: result.rooms };
-			},
+			loadEvents: fetchScheduleEventsFromGas,
 			createEventElement: createHomeScheduleEvent
 		});
 	} catch (error) {
@@ -211,20 +204,18 @@ async function initializeHomeScheduleCalendar() {
 }
 
 function createHomeScheduleEvent(event, isAllDay) {
-	const element = document.createElement('div');
-	element.className = `home-schedule-event schedule-event${isAllDay ? ' home-schedule-event-all-day schedule-event-all-day' : ''}`;
-	applyScheduleRoomColor(element, event.room);
-	const title = document.createElement('span');
-	title.className = 'home-schedule-event-title';
-	title.textContent = event.title;
-	element.appendChild(title);
-	if (event.transferStatus) {
-		const transfer = document.createElement('span');
-		transfer.className = 'home-schedule-event-transfer';
-		transfer.textContent = event.transferStatus;
-		element.appendChild(transfer);
-	}
-	element.addEventListener('click', () => showScheduleEventDetail(event));
+	const element = createScheduleEventBlock(event, isAllDay);
+	appendScheduleTransferButton(element, event, isAllDay, () => homeScheduleController?.refresh(true));
+	element.addEventListener('click', () => {
+		const options = {};
+		if (isScheduleEventEditable(event)) {
+			options.onEdit = (target) => {
+				window.location.href = `booking/?edit=${encodeURIComponent(target.id)}&date=${String(target.start).slice(0, 10)}`;
+			};
+			if (isScheduleEventNotEnded(event)) options.onTransfer = (target) => showTransferForm(target, () => homeScheduleController?.refresh(true));
+		}
+		showScheduleEventDetail(event, options);
+	});
 	return element;
 }
 

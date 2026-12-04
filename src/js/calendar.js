@@ -190,6 +190,35 @@ function watchScheduleStickyOffset(host, container) {
   update();
 }
 
+// ホーム・練習カレンダー・予約ページで共通の予定取得
+async function fetchScheduleEventsFromGas(start, end, forceRefresh) {
+  const result = await callGasApi("getScheduleEvents", {
+    startDate: getScheduleDateString(start),
+    endDate: getScheduleDateString(end),
+    forceRefresh
+  });
+  if (!result.success) throw new Error(result.error || "予定の取得に失敗しました");
+  return { events: result.events, revision: result.revision, rooms: result.rooms };
+}
+
+// 予定ブロック（色・タイトル・譲り情報）を作る。クリック時の動きは各ページで付ける
+function createScheduleEventBlock(event, isAllDay) {
+  const element = document.createElement("div");
+  element.className = `schedule-event${isAllDay ? " schedule-event-all-day" : ""}`;
+  applyScheduleRoomColor(element, event.room);
+  const title = document.createElement("span");
+  title.className = "schedule-event-title";
+  title.textContent = event.title;
+  element.appendChild(title);
+  if (event.transferStatus) {
+    const transfer = document.createElement("span");
+    transfer.className = "schedule-event-transfer";
+    transfer.textContent = event.transferStatus;
+    element.appendChild(transfer);
+  }
+  return element;
+}
+
 function moveScheduleAnchorDate(state, direction) {
   if (state.view === "month") state.anchorDate.setMonth(state.anchorDate.getMonth() + direction);
   else if (state.view === "day") state.anchorDate.setDate(state.anchorDate.getDate() + direction);

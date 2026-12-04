@@ -173,6 +173,13 @@ function getScheduleRoomLabel(key) {
   return getScheduleRoom(key)?.label || key;
 }
 
+// 予約できる場所は「①部室」、メインは「メイン」と表示する
+function getScheduleRoomDisplayName(key) {
+  const room = getScheduleRoom(key);
+  if (!room) return key;
+  return room.bookable ? `${room.key}${room.label}` : room.label;
+}
+
 function getBookableRoomKeys() {
   return scheduleRooms.filter((room) => room.bookable).map((room) => room.key);
 }
@@ -587,7 +594,7 @@ function showScheduleEventDetail(event, options = {}) {
   const body = document.createElement("div");
   const rows = [
     ["時間", event.isAllDay ? "終日" : `${event.startTime} - ${event.endTime}`],
-    ["練習場所", getScheduleRoomLabel(event.room)],
+    ["練習場所", getScheduleRoomDisplayName(event.room)],
     ["バンド名", event.title || "-"],
     ["代表者", event.repName || "-"],
     ["譲ります", event.transferStatus || "なし"]

@@ -1,5 +1,5 @@
 const SESSION_VERIFIED_TTL_MS = 10 * 60 * 1000;
-const FIREBASE_READY_TIMEOUT_MS = 10000;
+const FIREBASE_READY_TIMEOUT_MS = 30000;
 
 (function loadFirebaseAuthModule() {
   if (document.getElementById('firebase-auth-module')) return;
@@ -124,6 +124,14 @@ function clearLoginHistory() {
   localStorage.removeItem(CONFIG.STORAGE_KEYS.LAST_LOGIN_AT);
 }
 
+// GASで確認できた利用者をログイン済みとして保存する
+function applyAuthenticatedUser(user) {
+  setUserLogin(true);
+  setUserRoles(user && Array.isArray(user.roles) ? user.roles : (user && user.role ? [user.role] : []));
+  recordLoginHistory();
+  markSessionVerified();
+}
+
 // ログアウトせずに一度でもログインした端末か
 function hasLoginHistory() {
   return Boolean(localStorage.getItem(CONFIG.STORAGE_KEYS.LAST_LOGIN_AT));
@@ -151,8 +159,12 @@ function waitForFirebase() {
 async function getFirebaseUser() {
   const firebase = await waitForFirebase();
   if (!firebase) return null;
-  await firebase.waitForInitialUser();
-  return firebase.getCurrentUser();
+  // 端末によってはログイン状態の読み込みが終わらないため打ち切る
+  const ready = await Promise.race([
+    firebase.waitForInitialUser().then(() => true),
+    new Promise((resolve) => setTimeout(() => resolve(false), FIREBASE_READY_TIMEOUT_MS))
+  ]);
+  return ready ? firebase.getCurrentUser() : null;
 }
 
 // Firebase SDKが期限切れ前に自動更新するため、GAS呼び出しのたびに取得し直す
@@ -207,10 +219,7 @@ async function verifySessionWithGas() {
     if (idToken) {
       const result = await callGasApi('authenticateGoogle', { idToken });
       if (result.status === 'authenticated') {
-        setUserLogin(true);
-        setUserRoles(result.user && Array.isArray(result.user.roles) ? result.user.roles : (result.user && result.user.role ? [result.user.role] : []));
-        recordLoginHistory();
-        markSessionVerified();
+        applyAuthenticatedUser(result.user);
         return true;
       }
     }

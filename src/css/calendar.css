@@ -565,3 +565,41 @@
     display: none;
   }
 }
+
+/* 予定ブロック内の「譲る」ボタン（日・3日・週表示） */
+.schedule-event-transfer-btn {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border: 1px solid var(--room-border, var(--primary));
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--text);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.schedule-calendar[data-schedule-view="week"] .schedule-event-transfer-btn {
+  padding: 0 2px;
+  font-size: 0.56rem;
+}
+
+/* 予約を譲るポップアップ（予約ページとホームで共有） */
+.transfer-form { display: flex; flex-direction: column; gap: 10px; }
+.transfer-summary { margin: 0; font-size: 0.88rem; font-weight: 600; }
+.transfer-time-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.transfer-time-label { display: flex; flex-direction: column; gap: 2px; font-size: 0.78rem; color: var(--text-sub); }
+.transfer-bar { display: flex; height: 14px; overflow: hidden; border: 1px solid var(--border); border-radius: 7px; }
+.transfer-bar-part { background: var(--primary-light); }
+.transfer-bar-part + .transfer-bar-part { border-left: 1px solid #fff; }
+.transfer-bar-part.is-receiver { background: #f59e0b; }
+.transfer-preview { font-size: 0.82rem; white-space: pre-line; color: var(--text); }
+.transfer-actions { display: flex; justify-content: space-between; gap: 8px; }
+.transfer-form .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 0; }
+.transfer-form .form-label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; font-weight: bold; color: var(--text); }
+.transfer-form .form-control { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: #ffffff; font-size: 1rem; box-sizing: border-box; }
+.transfer-form .duration-presets { display: flex; flex-wrap: wrap; gap: 4px; }
+.transfer-form .duration-preset { min-height: 30px; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); font-size: 0.78rem; cursor: pointer; }
+.transfer-form .booking-form-error { position: static; margin-bottom: 0; padding: 8px 10px; border: 1px solid var(--danger); border-radius: var(--radius); background: #fff1f2; color: var(--danger); font-size: 0.85rem; }

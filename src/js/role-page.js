@@ -892,7 +892,7 @@ async function fetchRooms() {
 			checkbox.checked = enabled.indexOf(room.key) !== -1;
 			checkbox.dataset.room = room.key;
 			const text = document.createElement('span');
-			text.textContent = `${room.label}${room.key}`;
+			text.textContent = `${room.key}${room.label}`;
 			item.appendChild(checkbox);
 			item.appendChild(text);
 			container.appendChild(item);
