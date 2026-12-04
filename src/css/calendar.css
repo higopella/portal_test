@@ -187,8 +187,8 @@
   padding: 3px 5px;
   overflow: hidden;
   border: 1px solid rgba(0, 0, 0, 0.1);
-  border-left: 4px solid var(--primary);
-  background: var(--primary-light);
+  border-left: 4px solid var(--room-border, var(--primary));
+  background: var(--room-bg, var(--primary-light));
   font-size: 0.75rem;
   line-height: 1.3;
   word-break: break-word;
@@ -198,26 +198,6 @@
 .schedule-event-all-day {
   position: static;
   width: 100%;
-}
-
-.schedule-event-clubroom {
-  border-left-color: var(--primary);
-  background: var(--primary-light);
-}
-
-.schedule-event-equipment {
-  border-left-color: #d4a72c;
-  background: #fff8d6;
-}
-
-.schedule-event-classroom {
-  border-left-color: #5ca66a;
-  background: #e7f6e8;
-}
-
-.schedule-event-main {
-  border-left-color: var(--danger);
-  background: #fff1f2;
 }
 
 .schedule-event-title {

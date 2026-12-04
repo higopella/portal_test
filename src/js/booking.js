@@ -36,24 +36,23 @@ document.addEventListener('DOMContentLoaded', async () => {
 	await calendarReady;
 });
 
-const ALL_ROOMS = ['①', '②', '③'];
-
 async function loadEnabledRooms() {
 	try {
 		const res = await callGasApi('getEnabledRooms');
-		window.enabledRooms = (res.success && Array.isArray(res.rooms) && res.rooms.length > 0) ? res.rooms : ALL_ROOMS;
+		if (res.success) setScheduleRooms(res.definitions);
+		window.enabledRooms = (res.success && Array.isArray(res.rooms) && res.rooms.length > 0) ? res.rooms : getBookableRoomKeys();
 	} catch (e) {
-		window.enabledRooms = ALL_ROOMS;
+		window.enabledRooms = getBookableRoomKeys();
+		showToast('練習場所を取得できませんでした。再読み込みしてください', 'error');
 	}
 }
 
 function applyEnabledRoomsToForm() {
 	const select = document.getElementById('book-room');
 	if (!select) return;
-	const enabled = Array.isArray(window.enabledRooms) ? window.enabledRooms : ALL_ROOMS;
-	Array.from(select.options).forEach((option) => {
-		if (option.value && enabled.indexOf(option.value) === -1) option.remove();
-	});
+	const enabled = Array.isArray(window.enabledRooms) ? window.enabledRooms : getBookableRoomKeys();
+	Array.from(select.options).forEach((option) => { if (option.value) option.remove(); });
+	enabled.forEach((key) => select.appendChild(new Option(`${getScheduleRoomLabel(key)}${key}`, key)));
 }
 
 function getLocalDateString(date) {
@@ -75,7 +74,7 @@ async function initializeBookingScheduleCalendar(authenticationReady) {
 				forceRefresh
 			});
 			if (!result.success) throw new Error(result.error || '予定の取得に失敗しました');
-			return { events: result.events, revision: result.revision };
+			return { events: result.events, revision: result.revision, rooms: result.rooms };
 		},
 		createEventElement: createScheduleEventElement
 	});
@@ -99,7 +98,8 @@ function openBookingForm() {
 
 function createScheduleEventElement(event, isAllDay) {
 	const eventElement = document.createElement('div');
-	eventElement.className = `schedule-event ${getScheduleRoomClass(event.room)}${isAllDay ? ' schedule-event-all-day' : ''}`;
+	eventElement.className = `schedule-event${isAllDay ? ' schedule-event-all-day' : ''}`;
+	applyScheduleRoomColor(eventElement, event.room);
 	const title = document.createElement('span');
 	title.className = 'schedule-event-title';
 	title.textContent = event.title;
@@ -110,7 +110,7 @@ function createScheduleEventElement(event, isAllDay) {
 		transfer.textContent = event.transferStatus;
 		eventElement.appendChild(transfer);
 	}
-	const editable = event.id && !event.adminBooking && !event.isAllDay && ALL_ROOMS.indexOf(event.room) !== -1;
+	const editable = event.id && !event.adminBooking && !event.isAllDay && getBookableRoomKeys().indexOf(event.room) !== -1;
 	eventElement.addEventListener('click', () => {
 		const options = {};
 		if (editable) {
@@ -303,7 +303,7 @@ function startEditBooking(event) {
 	document.getElementById('book-duration').value = String(duration);
 	const roomSelect = document.getElementById('book-room');
 	if (!Array.from(roomSelect.options).some((option) => option.value === event.room)) {
-		roomSelect.appendChild(new Option(SCHEDULE_ROOM_NAMES[event.room] || event.room, event.room));
+		roomSelect.appendChild(new Option(`${getScheduleRoomLabel(event.room)}${event.room}`, event.room));
 	}
 	roomSelect.value = event.room;
 	document.getElementById('book-band-name').value = event.title || '';
@@ -330,13 +330,6 @@ function exitEditBooking() {
 function isEditScheduleUnchanged(date, room, startTime, duration) {
 	return editingBooking && editingBooking.date === date && editingBooking.room === room &&
 		editingBooking.startTime === startTime && editingBooking.duration === duration;
-}
-
-function getScheduleRoomClass(room) {
-	if (room === '②') return 'schedule-event-equipment';
-	if (room === '③') return 'schedule-event-classroom';
-	if (room === 'メイン') return 'schedule-event-main';
-	return 'schedule-event-clubroom';
 }
 
 function updateEndTimePreview() {
@@ -443,14 +436,13 @@ async function loadAvailableTimeSlots() {
 		const result = await callGasApi('getScheduleEvents', { startDate: date, endDate: date });
 		if (!result.success) throw new Error(result.error);
 		container.textContent = '';
-		const roomLabels = { '①': '部室', '②': '機材庫', '③': '教室' };
-		const enabled = Array.isArray(window.enabledRooms) ? window.enabledRooms : ['①', '②', '③'];
+		const enabled = Array.isArray(window.enabledRooms) ? window.enabledRooms : getBookableRoomKeys();
 		const otherEvents = (result.events || []).filter((event) => !editingBooking || event.id !== editingBooking.eventId);
 		enabled.forEach((room) => {
 			const row = document.createElement('div');
 			row.className = 'available-time-row';
 			const label = document.createElement('span');
-			label.textContent = roomLabels[room];
+			label.textContent = getScheduleRoomLabel(room);
 			const value = document.createElement('span');
 			value.textContent = buildAvailableSlots(otherEvents, room).join('、') || '空きなし';
 			row.append(label, value);

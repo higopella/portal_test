@@ -875,24 +875,24 @@ function isHigopeliveLiveStale(live) {
 
 /* ===== 練習場所の有効化（幹部） ===== */
 
-const ROOM_LABELS = { '①': '部室①', '②': '機材庫②', '③': '教室③' };
-
 async function fetchRooms() {
 	const container = document.getElementById('kanbu-room-list');
 	if (!container) return;
 	try {
 		const res = await callGasApi('getEnabledRooms');
-		const enabled = (res.success && Array.isArray(res.rooms)) ? res.rooms : Object.keys(ROOM_LABELS);
+		if (!res.success) throw new Error(res.error);
+		const rooms = (res.definitions || []).filter((room) => room.bookable);
+		const enabled = Array.isArray(res.rooms) ? res.rooms : rooms.map((room) => room.key);
 		container.textContent = '';
-		Object.keys(ROOM_LABELS).forEach((room) => {
+		rooms.forEach((room) => {
 			const item = document.createElement('label');
 			item.className = 'admin-notice-item room-item';
 			const checkbox = document.createElement('input');
 			checkbox.type = 'checkbox';
-			checkbox.checked = enabled.indexOf(room) !== -1;
-			checkbox.dataset.room = room;
+			checkbox.checked = enabled.indexOf(room.key) !== -1;
+			checkbox.dataset.room = room.key;
 			const text = document.createElement('span');
-			text.textContent = ROOM_LABELS[room];
+			text.textContent = `${room.label}${room.key}`;
 			item.appendChild(checkbox);
 			item.appendChild(text);
 			container.appendChild(item);

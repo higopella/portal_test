@@ -190,7 +190,7 @@ async function initializeHomeScheduleCalendar() {
 					forceRefresh
 				});
 				if (!result.success) throw new Error(result.error || '予定の取得に失敗しました');
-				return { events: result.events, revision: result.revision };
+				return { events: result.events, revision: result.revision, rooms: result.rooms };
 			},
 			createEventElement: createHomeScheduleEvent
 		});
@@ -212,7 +212,8 @@ async function initializeHomeScheduleCalendar() {
 
 function createHomeScheduleEvent(event, isAllDay) {
 	const element = document.createElement('div');
-	element.className = `home-schedule-event schedule-event ${getHomeScheduleRoomClass(event.room)}${isAllDay ? ' home-schedule-event-all-day schedule-event-all-day' : ''}`;
+	element.className = `home-schedule-event schedule-event${isAllDay ? ' home-schedule-event-all-day schedule-event-all-day' : ''}`;
+	applyScheduleRoomColor(element, event.room);
 	const title = document.createElement('span');
 	title.className = 'home-schedule-event-title';
 	title.textContent = event.title;
@@ -225,13 +226,6 @@ function createHomeScheduleEvent(event, isAllDay) {
 	}
 	element.addEventListener('click', () => showScheduleEventDetail(event));
 	return element;
-}
-
-function getHomeScheduleRoomClass(room) {
-	if (room === '②') return 'home-schedule-event-equipment schedule-event-equipment';
-	if (room === '③') return 'home-schedule-event-classroom schedule-event-classroom';
-	if (room === 'メイン') return 'home-schedule-event-main schedule-event-main';
-	return 'home-schedule-event-clubroom schedule-event-clubroom';
 }
 
 function renderNoticeText(text) {

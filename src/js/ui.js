@@ -158,8 +158,31 @@ const SCHEDULE_MOBILE_VISIBLE_HOURS = 9;
 let scheduleMinPixelsPerMinute = 36 / 60;
 const SCHEDULE_MAX_PIXELS_PER_MINUTE = 160 / 60;
 const SCHEDULE_LANE_LABEL_WIDTH = 34;
-const SCHEDULE_ROOM_ORDER = { "①": 0, "②": 1, "③": 2, "Main": 3 };
-const SCHEDULE_ROOM_NAMES = { "①": "部室", "②": "機材庫", "③": "教室", "Main": "メイン" };
+// 練習場所の名前・色・並び順はGASの定義（予定データと部屋設定に同梱）を使う
+let scheduleRooms = [];
+
+function setScheduleRooms(rooms) {
+  if (Array.isArray(rooms) && rooms.length > 0) scheduleRooms = rooms;
+}
+
+function getScheduleRoom(key) {
+  return scheduleRooms.find((room) => room.key === key) || null;
+}
+
+function getScheduleRoomLabel(key) {
+  return getScheduleRoom(key)?.label || key;
+}
+
+function getBookableRoomKeys() {
+  return scheduleRooms.filter((room) => room.bookable).map((room) => room.key);
+}
+
+function applyScheduleRoomColor(element, key) {
+  const room = getScheduleRoom(key);
+  if (!room) return;
+  element.style.setProperty("--room-border", room.border);
+  element.style.setProperty("--room-bg", room.background);
+}
 
 function getScheduleMinutesFromTime(value) {
   const parts = String(value).split(":").map(Number);
@@ -167,7 +190,8 @@ function getScheduleMinutesFromTime(value) {
 }
 
 function getScheduleRoomPriority(room) {
-  return Object.prototype.hasOwnProperty.call(SCHEDULE_ROOM_ORDER, room) ? SCHEDULE_ROOM_ORDER[room] : 99;
+  const index = scheduleRooms.findIndex((item) => item.key === room);
+  return index === -1 ? 99 : index;
 }
 
 /* 有効高さから初期値・下限を計算 */
@@ -563,7 +587,7 @@ function showScheduleEventDetail(event, options = {}) {
   const body = document.createElement("div");
   const rows = [
     ["時間", event.isAllDay ? "終日" : `${event.startTime} - ${event.endTime}`],
-    ["練習場所", SCHEDULE_ROOM_NAMES[event.room] || event.room],
+    ["練習場所", getScheduleRoomLabel(event.room)],
     ["バンド名", event.title || "-"],
     ["代表者", event.repName || "-"],
     ["譲ります", event.transferStatus || "なし"]

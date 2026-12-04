@@ -76,6 +76,7 @@ async function initScheduleCalendar({ host, loadEvents, createEventElement, defa
       Array.isArray(cached.events);
     if (requestId !== latestRequestId) return;
     if (hasCachedEvents) {
+      setScheduleRooms(cached.rooms);
       renderEvents(cached.events, dates);
       const cacheCoversRange = cached.windowStart <= requestedStart && cached.windowEnd >= requestedEnd;
       const cacheIsFresh = Date.now() - Number(cached.fetchedAt || 0) < SCHEDULE_DEVICE_CACHE_TTL_MS;
@@ -96,6 +97,7 @@ async function initScheduleCalendar({ host, loadEvents, createEventElement, defa
       if (requestId !== latestRequestId) return;
       const activeEvents = Array.isArray(loaded) ? loaded : (loaded?.events || []);
       if (loaded?.revision) knownRevision = loaded.revision;
+      setScheduleRooms(loaded?.rooms);
       const mergedEvents = replaceRangeEvents(cached?.events, activeEvents, requestedStart, requestedEnd);
       renderEvents(mergedEvents, dates);
       await writeScheduleDeviceCache({
@@ -106,6 +108,7 @@ async function initScheduleCalendar({ host, loadEvents, createEventElement, defa
         windowEnd: getScheduleDateString(range.end),
         fetchedAt: Date.now(),
         revision: knownRevision,
+        rooms: scheduleRooms,
         events: mergedEvents
       });
 
