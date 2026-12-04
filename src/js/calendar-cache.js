@@ -4,7 +4,7 @@ const SCHEDULE_DEVICE_CACHE_KEY = "current-window";
 const SCHEDULE_DEVICE_CACHE_STORAGE_KEY = "higo-pella-schedule-cache";
 const SCHEDULE_DEVICE_CACHE_VERSION = 10;
 const SCHEDULE_DEVICE_CACHE_TTL_MS = 60 * 1000;
-const SCHEDULE_REFRESH_TIMEOUT_MS = 15000;
+const SCHEDULE_REFRESH_TIMEOUT_MS = 30000;
 const SCHEDULE_DEVICE_CACHE_OPEN_TIMEOUT_MS = 3000;
 
 // iOSでは indexedDB.open が完了しないことがあるため打ち切る
@@ -110,7 +110,7 @@ function withScheduleRefreshTimeout(promise) {
   return Promise.race([
     promise,
     new Promise((_, reject) => {
-      setTimeout(() => reject(new Error("カレンダーの更新が10秒以内に完了しませんでした")), SCHEDULE_REFRESH_TIMEOUT_MS);
+      setTimeout(() => reject(new Error("カレンダーの更新が時間内に完了しませんでした")), SCHEDULE_REFRESH_TIMEOUT_MS);
     })
   ]);
 }

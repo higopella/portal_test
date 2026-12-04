@@ -5,6 +5,11 @@
   text-align: center;
 }
 
+.schedule-retry-btn {
+  display: block;
+  margin: 12px auto 0;
+}
+
 /* 画面に収め、ページスクロールで曜日・終日の行がツールバーの下に隠れないようにする */
 .schedule-calendar {
   --schedule-chrome-height: 100px;
@@ -564,26 +569,6 @@
   .schedule-bottom-bar {
     display: none;
   }
-}
-
-/* 予定ブロック内の「譲る」ボタン（日・3日・週表示） */
-.schedule-event-transfer-btn {
-  align-self: flex-start;
-  margin-top: 2px;
-  padding: 1px 8px;
-  border: 1px solid var(--room-border, var(--primary));
-  border-radius: 6px;
-  background: #ffffff;
-  color: var(--text);
-  font-size: 0.68rem;
-  font-weight: 700;
-  line-height: 1.4;
-  cursor: pointer;
-}
-
-.schedule-calendar[data-schedule-view="week"] .schedule-event-transfer-btn {
-  padding: 0 2px;
-  font-size: 0.56rem;
 }
 
 /* 予約を譲るポップアップ（予約ページとホームで共有） */

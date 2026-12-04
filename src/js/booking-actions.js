@@ -19,21 +19,6 @@ function isScheduleEventNotEnded(event) {
 	return new Date(String(event.end).replace(/-/g, '/').replace('T', ' ')) > new Date();
 }
 
-// 日・3日・週表示の予定ブロックに「譲る」ボタンを付ける（月表示・終日は対象外）
-function appendScheduleTransferButton(element, event, isAllDay, onDone) {
-	if (isAllDay || !isScheduleEventEditable(event) || !isScheduleEventNotEnded(event)) return;
-	const button = document.createElement('button');
-	button.type = 'button';
-	button.className = 'schedule-event-transfer-btn';
-	button.textContent = '譲る';
-	button.setAttribute('aria-label', `${event.title}を譲る`);
-	button.addEventListener('click', (e) => {
-		e.stopPropagation();
-		showTransferForm(event, onDone);
-	});
-	element.appendChild(button);
-}
-
 function buildTransferSegments(event, transferStart, transferEnd, receiverName) {
 	const start = getTimeMinutes(event.startTime);
 	const end = getTimeMinutes(event.endTime);

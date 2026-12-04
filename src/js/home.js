@@ -205,7 +205,6 @@ async function initializeHomeScheduleCalendar() {
 
 function createHomeScheduleEvent(event, isAllDay) {
 	const element = createScheduleEventBlock(event, isAllDay);
-	appendScheduleTransferButton(element, event, isAllDay, () => homeScheduleController?.refresh(true));
 	element.addEventListener('click', () => {
 		const options = {};
 		if (isScheduleEventEditable(event)) {

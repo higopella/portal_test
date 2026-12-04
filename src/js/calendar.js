@@ -13,6 +13,35 @@ function getScheduleBookingUrl() {
   return `${host?.dataset.scheduleBookingUrl || "booking/"}?new=1`;
 }
 
+const SCHEDULE_VIEWS = ["day", "3day", "week", "month"];
+const SCHEDULE_AUTO_RETRY_DELAYS_MS = [5000, 15000];
+
+// リロードや更新後も直前の表示方法・日付を維持する（タブを閉じると初期状態に戻る）
+function getScheduleViewStateKey() {
+  return `higopella_schedule_view:${window.location.pathname}`;
+}
+
+function restoreScheduleViewState(defaultView) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(getScheduleViewStateKey()) || "null");
+    const date = saved && /^\d{4}-\d{2}-\d{2}$/.test(saved.date) ? new Date(`${saved.date.replace(/-/g, "/")} 00:00:00`) : null;
+    if (saved && SCHEDULE_VIEWS.includes(saved.view) && date && Number.isFinite(date.getTime())) {
+      return { view: saved.view, anchorDate: date };
+    }
+  } catch (error) {
+    // Fall back to the default view.
+  }
+  return { view: defaultView, anchorDate: new Date() };
+}
+
+function saveScheduleViewState(state) {
+  try {
+    sessionStorage.setItem(getScheduleViewStateKey(), JSON.stringify({ view: state.view, date: getScheduleDateString(state.anchorDate) }));
+  } catch (error) {
+    // Storage may be unavailable in private browsing.
+  }
+}
+
 async function initScheduleCalendar({ host, loadEvents, createEventElement, defaultView = "week", onRendered }) {
   if (!host) return null;
   const templateResponse = await fetch(getScheduleTemplateUrl(), { cache: "no-cache" });
@@ -25,9 +54,10 @@ async function initScheduleCalendar({ host, loadEvents, createEventElement, defa
   host.querySelectorAll(".schedule-booking-link").forEach((link) => { link.href = bookingUrl; });
   watchScheduleStickyOffset(host, container);
 
-  const state = { view: defaultView, anchorDate: new Date() };
+  const state = restoreScheduleViewState(defaultView);
   let latestRequestId = 0;
   let knownRevision = "";
+  let autoRetryCount = 0;
   const cacheSessionId = `${Date.now()}-${Math.random()}`;
   const getDates = () => getScheduleCalendarDates(state.view, state.anchorDate);
   const getRequestRange = () => {
@@ -67,6 +97,7 @@ async function initScheduleCalendar({ host, loadEvents, createEventElement, defa
 
   async function refresh(forceRefresh = false, ignoreFreshCache = false) {
     const requestId = ++latestRequestId;
+    saveScheduleViewState(state);
     const dates = getDates();
     const range = getRequestRange();
     const cached = forceRefresh ? null : await readScheduleDeviceCache();
@@ -111,7 +142,7 @@ async function initScheduleCalendar({ host, loadEvents, createEventElement, defa
         rooms: scheduleRooms,
         events: mergedEvents
       });
-
+      autoRetryCount = 0;
     } catch (error) {
       if (requestId !== latestRequestId) return;
       if (!hasCachedEvents) {
@@ -119,7 +150,18 @@ async function initScheduleCalendar({ host, loadEvents, createEventElement, defa
         const message = document.createElement("div");
         message.className = "schedule-message schedule-message-error";
         message.textContent = "予定の取得に失敗しました。";
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "btn btn-primary schedule-retry-btn";
+        retry.textContent = "再読み込み";
+        retry.addEventListener("click", () => refresh(true));
+        message.appendChild(retry);
         container.appendChild(message);
+      }
+      // GASの起動が遅いときなど一時的な失敗に備え、最大2回まで自動で取り直す
+      if (autoRetryCount < SCHEDULE_AUTO_RETRY_DELAYS_MS.length) {
+        const delay = SCHEDULE_AUTO_RETRY_DELAYS_MS[autoRetryCount++];
+        setTimeout(() => { if (requestId === latestRequestId) refresh(false, true); }, delay);
       }
     }
   }

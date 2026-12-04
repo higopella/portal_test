@@ -106,7 +106,6 @@ function openBookingForm() {
 function createScheduleEventElement(event, isAllDay) {
 	const eventElement = createScheduleEventBlock(event, isAllDay);
 	const editable = isScheduleEventEditable(event);
-	appendScheduleTransferButton(eventElement, event, isAllDay, () => bookingScheduleController?.refresh(true));
 	eventElement.addEventListener('click', () => {
 		const options = {};
 		if (editable) {
