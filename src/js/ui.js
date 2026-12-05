@@ -810,6 +810,7 @@ function showScheduleEventDetail(event, options = {}) {
       const transferBtn = document.createElement("button");
       transferBtn.type = "button";
       transferBtn.className = "btn btn-primary modal-inline-btn";
+      transferBtn.dataset.action = "transfer";
       transferBtn.textContent = "譲る";
       transferBtn.addEventListener("click", () => options.onTransfer(event));
       line.append(valueEl, transferBtn);
@@ -822,6 +823,7 @@ function showScheduleEventDetail(event, options = {}) {
   if (event.requiresKey) {
     const row = document.createElement("div");
     row.className = "modal-row";
+    row.dataset.row = "key";
     const labelEl = document.createElement("span");
     labelEl.className = "modal-row-label";
     labelEl.textContent = "鍵の状態";
@@ -835,7 +837,7 @@ function showScheduleEventDetail(event, options = {}) {
       const keyBtn = document.createElement("button");
       keyBtn.type = "button";
       keyBtn.className = "btn btn-primary modal-inline-btn";
-      keyBtn.textContent = event.keyStatus ? "修正" : "登録";
+      keyBtn.textContent = event.keyStatus ? "修正" : "返却";
       keyBtn.addEventListener("click", () => options.onKeyReturn(event));
       line.appendChild(keyBtn);
     }

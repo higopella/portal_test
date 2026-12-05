@@ -249,6 +249,7 @@ async function fetchScheduleEventsFromGas(start, end, forceRefresh) {
 function createScheduleEventBlock(event, isAllDay) {
   const element = document.createElement("div");
   element.className = `schedule-event${isAllDay ? " schedule-event-all-day" : ""}`;
+  if (event.requiresKey) element.dataset.requiresKey = "1";
   applyScheduleRoomColor(element, event.room);
   const title = document.createElement("span");
   title.className = "schedule-event-title";

@@ -7,14 +7,21 @@ const TOUR_STEPS = {
 	home: [
 		{ target: '#btn-open-drawer', title: 'メニュー', text: 'ここから各ページへ移動します' },
 		{ target: '.home-notices', title: 'お知らせ', text: 'サークルからの連絡がここに出ます' },
-		{ target: '.home-calendar', title: 'カレンダー', text: '練習予約や部会の予定が見えます。予定をタップすると詳細が開きます' },
+		{ target: '.home-calendar', title: 'カレンダー', text: '練習予約や部会の予定が見えます。③④は部屋名も表示されます。予定をタップすると、詳細から編集・「譲る」・鍵の返却ができます' },
+		{ target: '.home-calendar .schedule-view-tabs', title: '表示切り替え', text: '日・3日・週・月で表示を切り替えられます', optional: true },
 		{ target: '#btn-site-refresh', title: '更新', text: '情報を最新の状態にします' }
 	],
 	booking: [
 		{ target: '[data-schedule-calendar]', title: 'カレンダー', text: '予定や部室の空き枠を確認できます。予定をタップすると詳細のポップアップが開きます' },
-		{ target: '.schedule-event', title: '予定の詳細', text: 'タップすると詳細のポップアップが開き、鉛筆マークで編集、「譲る」で時間の譲渡、「この予約を削除」で削除ができます', optional: true },
+		{ context: 'detail', target: '#app-modal-overlay .modal-panel', title: '予定の詳細', text: '鉄筆マークで編集、「譲る」で時間の譲渡、「この予約を削除」で削除ができます（自分で編集できる予約のみ表示されます）' },
+		{ context: 'detail', target: '#app-modal-overlay .modal-edit-btn', title: '編集', text: '鉄筆マークで予約の内容を編集できます' },
+		{ context: 'detail', target: '#app-modal-overlay [data-action="transfer"]', title: '譲る', text: '予約時間の一部または全部をほかのバンドに譲れます' },
+		{ context: 'detail', target: '#app-modal-overlay .modal-text-danger-btn', title: '削除', text: '予約を削除します' },
+		{ context: 'keyDetail', target: '#app-modal-overlay [data-row="key"]', title: '鍵の返却', text: '③教室・④集会室は、練習後にここの「返却」を押して登録します。終了30分後も未登録だと「🔑未返却」と表示されます' },
 		{ target: '.schedule-toolbar > .schedule-booking-link', title: 'カレンダーの＋ボタン', text: '予約フォームが開きます。タップすると予定追加ができます', optional: true },
-		{ target: '.schedule-fab', title: '予約追加ボタン', text: '予約フォームが開きます。タップすると予定追加ができます', optional: true }
+		{ target: '.schedule-fab', title: '予約追加ボタン', text: '予約フォームが開きます。タップすると予定追加ができます', optional: true },
+		{ context: 'bookingForm', target: '#app-modal-overlay #book-room', title: '練習場所', text: '③教室・④集会室を選ぶと部屋名の選択が出ます。3時間まで予約でき、予約後は大学のシステムでも予約できているか確認してください' },
+		{ context: 'bookingForm', target: '#app-modal-overlay .booking-form-note', title: '特殊な予約', text: '長時間の利用など通常と異なる予約は、事前に幹部へ相談してください' }
 	],
 	searchYT: [
 		{ target: '#select-playlist', title: 'カテゴリ', text: '動画の種類で絞り込めます' },
@@ -35,8 +42,10 @@ const TOUR_STEPS = {
 		{ target: '#role-switcher', title: '権限切替', text: '複数の権限を持つ場合はここでページを切り替えられます', optional: true }
 	],
 	'role-kanbu': [
-		{ target: '.admin-tabs', title: '管理メニュー', text: '予約管理・ログ・ユーザー管理など、担当の機能をタブで切り替えます' },
-		{ target: '#role-switcher', title: '権限切替', text: '複数の権限を持つ場合はここでページを切り替えられます', optional: true }
+		{ target: '.admin-tabs', title: '管理メニュー', text: 'お知らせ・予約・練習場所・ログ・ユーザー管理・操作回数をタブで切り替えます' },
+		{ target: '#role-switcher', title: '権限切替', text: '複数の権限を持つ場合はここでページを切り替えられます', optional: true },
+		{ context: 'bookingTab', target: '#main-event-block-group', title: '幹部予約の登録', text: '登録先と割り込み不可の場所を選べます。③④は全部屋か個別の部屋を選べます' },
+		{ context: 'usersTab', target: '#kanbu-user-list', title: 'ユーザー管理', text: '任期満了日と延長申請を確認し、「延長」「承認」ができます。幹部権限を外すときは2段階で確認します' }
 	],
 	'role-higopelive': [
 		{ target: '.admin-tabs', title: 'Higopelive!!メニュー', text: 'ライブの作成と申請の確認をタブで切り替えます' },
@@ -52,16 +61,66 @@ const TOUR_STEPS = {
 const TOUR_DONE_PREFIX = 'higopella_tour_done_';
 let tourCurrentIndex = -1;
 let tourActiveSteps = [];
+let tourCurrentContext = null;
+
+function findVisibleTourElement(selector) {
+	return Array.from(document.querySelectorAll(selector)).find((el) => !el.hidden && el.offsetParent !== null) || null;
+}
+
+function closeTourModal() {
+	if (document.getElementById('app-modal-overlay') && typeof closeModal === 'function') closeModal();
+}
+
+function createTourEventContext(selector) {
+	return {
+		available: () => Boolean(findVisibleTourElement(selector)),
+		enter: () => findVisibleTourElement(selector)?.click(),
+		leave: closeTourModal
+	};
+}
+
+function createTourTabContext(tabKey) {
+	let previousTab = null;
+	return {
+		available: () => Boolean(document.querySelector(`.admin-tab[data-tab="${tabKey}"]`)) && typeof switchAdminTab === 'function',
+		enter: () => {
+			previousTab = document.querySelector('.admin-tab.active')?.dataset.tab || null;
+			switchAdminTab(tabKey);
+		},
+		leave: () => { if (previousTab) switchAdminTab(previousTab); }
+	};
+}
+
+// 手順ごとにポップアップやタブを開き、別の手順へ移るときに元に戻す
+const TOUR_CONTEXTS = {
+	detail: createTourEventContext('.schedule-event:not(.schedule-event-all-day)'),
+	keyDetail: createTourEventContext('.schedule-event[data-requires-key]'),
+	bookingForm: {
+		available: () => typeof openBookingForm === 'function',
+		enter: () => openBookingForm(),
+		leave: closeTourModal
+	},
+	bookingTab: createTourTabContext('booking'),
+	usersTab: createTourTabContext('users')
+};
+
+function setTourContext(name) {
+	if (name === tourCurrentContext) return;
+	if (tourCurrentContext) TOUR_CONTEXTS[tourCurrentContext].leave();
+	tourCurrentContext = name;
+	if (name) TOUR_CONTEXTS[name].enter();
+}
 
 function getTourSteps(pageKey) {
 	const steps = TOUR_STEPS[pageKey] || [];
 	return steps.filter((step) => {
+		if (step.context) return Boolean(TOUR_CONTEXTS[step.context]?.available());
 		const el = step.target ? document.querySelector(step.target) : null;
 		if (!el) return !step.optional;
 		// 非表示（親含む）の要素はスキップする
 		if (el.hidden || el.offsetParent === null) return false;
 		return true;
-	}).map((step) => ({ ...step, el: document.querySelector(step.target) }));
+	}).map((step) => ({ ...step, el: step.context ? null : document.querySelector(step.target) }));
 }
 
 function isTourDone(pageKey) {
@@ -95,13 +154,13 @@ function createTourDom() {
 		</div>
 	`);
 	const root = document.getElementById('portal-tour');
-	root.querySelector('.tour-next').addEventListener('click', () => tourShowStep(tourCurrentIndex + 1));
-	root.querySelector('.tour-prev').addEventListener('click', () => tourShowStep(tourCurrentIndex - 1));
+	root.querySelector('.tour-next').addEventListener('click', () => tourShowStep(tourCurrentIndex + 1, 1));
+	root.querySelector('.tour-prev').addEventListener('click', () => tourShowStep(tourCurrentIndex - 1, -1));
 	root.querySelector('.tour-skip').addEventListener('click', tourEndStep);
 	document.addEventListener('keydown', (e) => {
 		if (tourCurrentIndex < 0) return;
-		if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); tourShowStep(tourCurrentIndex + 1); }
-		else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); tourShowStep(tourCurrentIndex - 1); }
+		if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); tourShowStep(tourCurrentIndex + 1, 1); }
+		else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); tourShowStep(tourCurrentIndex - 1, -1); }
 		else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); tourEndStep(); }
 	}, true);
 	window.addEventListener('resize', () => { if (tourCurrentIndex >= 0) tourPlaceBubble(tourActiveSteps[tourCurrentIndex]); });
@@ -116,14 +175,25 @@ function tourStartPage(pageKey) {
 	tourShowStep(0);
 }
 
-function tourShowStep(index) {
+function tourShowStep(index, direction = 1) {
 	const root = document.getElementById('portal-tour');
 	if (index < 0 || index >= tourActiveSteps.length) {
 		tourEndStep();
 		return;
 	}
-	tourCurrentIndex = index;
 	const step = tourActiveSteps[index];
+	setTourContext(step.context || null);
+	// ポップアップ内のボタンは予約によって出ないため、見つからなければ飛ばす
+	if (step.context) {
+		step.el = findVisibleTourElement(step.target);
+		if (!step.el) {
+			const next = index + direction;
+			if (next < 0) setTourContext(null);
+			tourShowStep(next < 0 ? tourCurrentIndex : next, direction);
+			return;
+		}
+	}
+	tourCurrentIndex = index;
 	root.hidden = false;
 	root.querySelector('.tour-step').textContent = `${index + 1} / ${tourActiveSteps.length}`;
 	root.querySelector('.tour-title').textContent = step.title;
@@ -137,6 +207,10 @@ function tourShowStep(index) {
 
 function tourScrollToStep(step) {
 	if (!step || !step.el) return;
+	if (step.el.closest('#app-modal-overlay')) {
+		step.el.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+		return;
+	}
 	const headerHeight = document.querySelector('.site-header')?.offsetHeight || 0;
 	const offset = headerHeight + 12;
 	const rect = step.el.getBoundingClientRect();
@@ -185,6 +259,7 @@ function tourPlaceBubble(step) {
 function tourEndStep() {
 	const root = document.getElementById('portal-tour');
 	if (root) root.hidden = true;
+	setTourContext(null);
 	if (tourActiveSteps._pageKey) markTourDone(tourActiveSteps._pageKey);
 	tourCurrentIndex = -1;
 	tourActiveSteps = [];
