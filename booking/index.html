@@ -36,6 +36,12 @@
 
           <div class="booking-time-grid">
             <div class="form-group">
+              <label class="form-label" for="book-room">練習場所</label>
+              <select id="book-room" class="form-control" required>
+                <option value="" selected disabled>選択してください</option>
+              </select>
+            </div>
+            <div class="form-group">
               <label class="form-label" for="book-duration">利用分数</label>
               <input type="number" id="book-duration" class="form-control" min="1" max="120" step="1" inputmode="numeric" required>
               <div class="duration-presets" aria-label="利用分数の候補">
@@ -45,12 +51,6 @@
                 <button type="button" class="duration-preset" data-duration="120">120分</button>
                 <button type="button" class="duration-preset" data-duration="180" data-long-duration hidden>180分</button>
               </div>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="book-room">練習場所</label>
-            <select id="book-room" class="form-control" required>
-              <option value="" selected disabled>選択してください</option>
-            </select>
             </div>
           </div>
 
