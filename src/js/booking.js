@@ -21,6 +21,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 		updateBookingRoomOptions();
 		validateBookingInputs();
 	});
+	document.getElementById('book-subroom').addEventListener('change', validateBookingInputs);
 	document.getElementById('book-date').addEventListener('change', loadAvailableTimeSlots);
 	document.getElementById('book-date').addEventListener('change', validateBookingInputs);
 	document.querySelectorAll('[data-duration]').forEach((button) => {
@@ -170,7 +171,7 @@ function getMinutesBetween(start, end) {
 function startEditBooking(event) {
 	const date = String(event.start).slice(0, 10);
 	const duration = getMinutesBetween(event.start, event.end);
-	editingBooking = { eventId: event.id, date, room: event.room, startTime: event.startTime, duration };
+	editingBooking = { eventId: event.id, date, room: event.room, subRoom: event.subRoom || '', startTime: event.startTime, duration };
 	document.getElementById('book-date').value = date;
 	document.getElementById('book-start-time').value = event.startTime;
 	document.getElementById('book-duration').value = String(duration);
@@ -265,7 +266,48 @@ function getBookingValidationError() {
 		if (getTimeMinutes(startTime) + duration > 21 * 60) return '終了時間は21:00までにしてください';
 		if (maxDuration <= 120 && getTimeMinutes(startTime) + duration > 18 * 60 && duration > 90) return '18:00以降にかかる予約は最大90分までです';
 	}
-	return '';
+	return getBookingConflictMessage();
+}
+
+// 予約日の取得済みの予定で、GASと同じ重複・同時予約数の判定を先に行う（最終判定はGAS）
+let bookingDayEvents = { date: '', events: [] };
+
+function getBookingConflictMessage() {
+	const date = document.getElementById('book-date').value;
+	const room = document.getElementById('book-room').value;
+	const startTime = document.getElementById('book-start-time').value;
+	const duration = Number(document.getElementById('book-duration').value);
+	const hasSubRooms = getScheduleRoomSubRooms(room).length > 0;
+	const subRoom = hasSubRooms ? document.getElementById('book-subroom').value : '';
+	if (!date || !room || !startTime || !Number.isInteger(duration) || duration < 1 || bookingDayEvents.date !== date) return '';
+	if (editingBooking && isEditScheduleUnchanged(date, room, startTime, duration) && editingBooking.subRoom === subRoom) return '';
+	const start = getTimeMinutes(startTime);
+	const end = start + duration;
+	const toRange = (event) => (event.isAllDay ? [0, 24 * 60] : [getTimeMinutes(event.startTime), getTimeMinutes(event.endTime)]);
+	const overlapping = bookingDayEvents.events.filter((event) => {
+		if (editingBooking && event.id === editingBooking.eventId) return false;
+		const [eventStart, eventEnd] = toRange(event);
+		return eventEnd > start && eventStart < end;
+	});
+	const blocking = overlapping.find((event) => {
+		if ((event.blocksRooms || []).indexOf(room) === -1) return false;
+		if (!hasSubRooms) return true;
+		if (event.adminBooking) {
+			const listed = event.blockedSubRooms?.[room] || [];
+			return listed.length === 0 || listed.indexOf(subRoom) !== -1;
+		}
+		return Boolean(subRoom) && event.subRoom === subRoom;
+	});
+	if (blocking) return `すでに予約が入っています（${blocking.title}）`;
+	const definition = getScheduleRoom(room);
+	const maxConcurrent = definition?.maxConcurrent || 0;
+	if (!maxConcurrent) return '';
+	const intervals = overlapping
+		.filter((event) => event.room === room && !event.adminBooking && !event.isAllDay)
+		.map((event) => [Math.max(getTimeMinutes(event.startTime), start), getTimeMinutes(event.endTime)]);
+	const points = [start, ...intervals.map(([intervalStart]) => intervalStart)];
+	const busiest = Math.max(...points.map((point) => intervals.filter(([intervalStart, intervalEnd]) => intervalStart <= point && point < intervalEnd).length));
+	return busiest + 1 > maxConcurrent ? `同じ時間帯の${definition.label}の予約は${maxConcurrent}件までです` : '';
 }
 
 function validateBookingInputs() {
@@ -318,6 +360,8 @@ async function loadAvailableTimeSlots() {
 	try {
 		const result = await callGasApi('getScheduleEvents', { startDate: date, endDate: date });
 		if (!result.success) throw new Error(result.error);
+		bookingDayEvents = { date, events: result.events || [] };
+		validateBookingInputs();
 		container.textContent = '';
 		const enabled = Array.isArray(window.enabledRooms) ? window.enabledRooms : getBookableRoomKeys();
 		const otherEvents = (result.events || []).filter((event) => !editingBooking || event.id !== editingBooking.eventId);
@@ -359,6 +403,11 @@ async function handleAddBooking() {
 	}
 	if (duration < 1 || duration > maxDuration) {
 		showBookingError(`利用分数は1〜${maxDuration}分で入力してください`);
+		return;
+	}
+	const conflictMessage = getBookingConflictMessage();
+	if (conflictMessage) {
+		showBookingError(conflictMessage);
 		return;
 	}
 	const placeData = subRooms.length > 0 ? { room, subRoom } : { room };
