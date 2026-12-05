@@ -243,24 +243,16 @@
   pointer-events: none;
 }
 
-.schedule-current-time-label {
+.schedule-current-time-line::before {
+  content: "";
   position: absolute;
   top: 50%;
-  right: calc(100% + 4px);
-  bottom: auto;
-  z-index: 21;
+  left: 0;
+  width: 8px;
+  height: 8px;
   transform: translateY(-50%);
-  background: #ffffff;
-  color: #ef4444;
-  font-size: 0.68rem;
-  font-weight: 700;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.schedule-current-time-line.is-sunday .schedule-current-time-label {
-  right: auto;
-  left: 4px;
+  border-radius: 50%;
+  background: #ef4444;
 }
 
 .schedule-month-day {
