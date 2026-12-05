@@ -580,7 +580,11 @@ async function fetchUsers() {
 	if (!container) return;
 	try {
 		const res = await callGasApi('listUsers');
-		allUsersCache = (res.success && Array.isArray(res.users)) ? res.users : [];
+		const users = (res.success && Array.isArray(res.users)) ? res.users : [];
+		// 登録日の新しい順（登録日がない人は台帳の下にある人ほど上）
+		allUsersCache = users.map((user, index) => ({ user, index }))
+			.sort((a, b) => (Number(b.user.createdAt) || 0) - (Number(a.user.createdAt) || 0) || b.index - a.index)
+			.map(({ user }) => user);
 		renderGenerationFilter();
 		renderUserListPage(container, 0);
 	} catch (e) {
@@ -674,7 +678,7 @@ function renderInviteCodeList(container, codes) {
 	if (codes.length === 0) {
 		const empty = document.createElement('div');
 		empty.className = 'table-message';
-		empty.textContent = '発行済みのコードはありません';
+		empty.textContent = '有効な招待コードはありません';
 		container.appendChild(empty);
 		return;
 	}
@@ -686,7 +690,7 @@ function renderInviteCodeList(container, codes) {
 		code.textContent = item.code;
 		const meta = document.createElement('span');
 		meta.className = 'invite-code-meta';
-		meta.textContent = `${item.status} / ${item.usedCount}/${item.maxUses}回 / 期限 ${item.expiresAt} / 発行 ${item.issuerNickname}`;
+		meta.textContent = `${item.usedCount}/${item.maxUses}回 / 期限 ${item.expiresAt} / 発行 ${item.issuerNickname}`;
 		row.appendChild(code);
 		row.appendChild(meta);
 		container.appendChild(row);
@@ -730,14 +734,33 @@ function getUserDetailRows(user) {
 		['学科', user.department],
 		['好きなアーティスト', user.favoriteArtist],
 		['学校メール', user.schoolEmail],
-		['権限', (user.roles || []).join(', ')],
 		['状態', user.status]
 	];
 }
 
+function appendUserInfoSection(body, titleText, content) {
+	const section = document.createElement('div');
+	section.className = 'user-info-section';
+	const heading = document.createElement('div');
+	heading.className = 'modal-row-label';
+	heading.textContent = titleText;
+	section.append(heading, content);
+	body.appendChild(section);
+}
+
+// 権限の変更・任期の延長・アカウント削除は詳細にまとめ、確認ダイアログの後は詳細を開き直す
 function showUserInfoModal(user) {
+	const title = `${user.internalUserId} ${user.nickname}`;
 	const body = document.createElement('div');
 	body.className = 'user-info-body';
+	const reopen = () => showModal(title, body);
+	if (user.roles.indexOf('admin') !== -1) {
+		appendUserInfoSection(body, '権限', createUserRoleBadges(user));
+	} else {
+		appendUserInfoSection(body, '権限', createUserRoleEditor(user, reopen));
+	}
+	const termRow = createUserTermRow(user, reopen);
+	if (termRow) appendUserInfoSection(body, '任期', termRow);
 	getUserDetailRows(user).forEach(([label, value]) => {
 		const row = document.createElement('div');
 		row.className = 'modal-row';
@@ -756,12 +779,11 @@ function showUserInfoModal(user) {
 		deleteBtn.type = 'button';
 		deleteBtn.className = 'btn btn-danger user-delete-button';
 		deleteBtn.textContent = 'このアカウントを削除';
-		deleteBtn.addEventListener('click', () => handleDeleteUser(user));
+		deleteBtn.addEventListener('click', () => handleDeleteUser(user, reopen));
 		body.appendChild(deleteBtn);
 	}
-	showModal(`${user.internalUserId} ${user.nickname}`, body);
+	reopen();
 }
-
 
 function getOtherKanbuNames(internalUserId) {
 	return allUsersCache
@@ -769,27 +791,38 @@ function getOtherKanbuNames(internalUserId) {
 		.map((u) => u.nickname);
 }
 
-function confirmUserKanbuRemoval(user, options = {}) {
-	return confirmKanbuRemoval(Object.assign({
+// 「ユーザー管理で後任を登録する」を押したときは詳細を開き直さない
+async function confirmUserKanbuRemoval(user, options = {}) {
+	let navigated = false;
+	const confirmed = await confirmKanbuRemoval(Object.assign({
 		targetLabel: `${user.nickname}さん`,
 		otherKanbu: getOtherKanbuNames(user.internalUserId),
-		onSuccessorLink: () => switchAdminTab('users')
+		onSuccessorLink: () => {
+			navigated = true;
+			switchAdminTab('users');
+		}
 	}, options));
+	return { confirmed, navigated };
 }
 
-async function handleDeleteUser(user) {
+async function handleDeleteUser(user, reopen) {
 	const label = `${user.internalUserId} ${user.nickname}`;
 	if ((user.roles || []).indexOf('kanbu') !== -1) {
-		const confirmed = await confirmUserKanbuRemoval(user, {
+		const result = await confirmUserKanbuRemoval(user, {
 			finalText: '本当に削除する',
 			finalNote: `「${label}」のアカウントを削除します。削除すると台帳から消え、元に戻せません。`
 		});
-		if (!confirmed) return;
+		if (!result.confirmed) {
+			if (!result.navigated) reopen();
+			return;
+		}
 	} else {
 		const first = await showDangerConfirm('アカウント削除の確認（1/2）', `「${label}」のアカウントを削除しますか？`, '削除する', false);
-		if (!first) return;
-		const second = await showDangerConfirm('アカウント削除の最終確認（2/2）', `本当に「${label}」を削除しますか？\n削除すると台帳から消え、元に戻せません。`, '本当に削除する', true);
-		if (!second) return;
+		const second = first && await showDangerConfirm('アカウント削除の最終確認（2/2）', `本当に「${label}」を削除しますか？\n削除すると台帳から消え、元に戻せません。`, '本当に削除する', true);
+		if (!second) {
+			reopen();
+			return;
+		}
 	}
 	try {
 		const res = await callGasApi('deleteUser', { internalUserId: user.internalUserId });
@@ -804,10 +837,24 @@ async function handleDeleteUser(user) {
 	}
 }
 
+function createUserRoleBadges(user) {
+	const wrap = document.createElement('span');
+	wrap.className = 'user-role-badges';
+	const roles = (user.roles || []).filter((role) => role !== 'user')
+		.sort((a, b) => (ROLE_SORT_ORDER[a] ?? 9) - (ROLE_SORT_ORDER[b] ?? 9));
+	(roles.length > 0 ? roles : ['user']).forEach((role) => {
+		const badge = document.createElement('span');
+		badge.className = `user-role-badge is-${role}`;
+		badge.textContent = role;
+		wrap.appendChild(badge);
+	});
+	return wrap;
+}
+
+// 一覧は「ID・ニックネーム・期・現在の役職」と任期だけを表示し、操作はⓘの詳細で行う
 function createUserRow(user) {
 	const item = document.createElement('div');
-	item.className = 'admin-notice-item user-item';
-
+	item.className = 'user-item';
 	const info = document.createElement('div');
 	info.className = 'user-item-header';
 	const name = document.createElement('span');
@@ -817,27 +864,19 @@ function createUserRow(user) {
 	infoBtn.type = 'button';
 	infoBtn.className = 'user-info-button';
 	infoBtn.textContent = 'ⓘ';
-	infoBtn.title = 'ユーザー情報';
-	infoBtn.setAttribute('aria-label', `${user.nickname}のユーザー情報`);
+	infoBtn.title = 'ユーザー情報・権限の変更';
+	infoBtn.setAttribute('aria-label', `${user.nickname}のユーザー情報・権限の変更`);
 	infoBtn.addEventListener('click', () => showUserInfoModal(user));
-	info.appendChild(name);
-	info.appendChild(infoBtn);
+	info.append(name, createUserRoleBadges(user), infoBtn);
 	item.appendChild(info);
 	const termRow = createUserTermRow(user);
 	if (termRow) item.appendChild(termRow);
+	return item;
+}
 
+function createUserRoleEditor(user, reopen) {
 	const roleArea = document.createElement('div');
 	roleArea.className = 'user-role-area';
-
-	if (user.roles.indexOf('admin') !== -1) {
-		const badge = document.createElement('span');
-		badge.className = 'user-admin-badge';
-		badge.textContent = 'admin';
-		roleArea.appendChild(badge);
-		item.appendChild(roleArea);
-		return item;
-	}
-
 	const selectWrap = document.createElement('div');
 	selectWrap.className = 'user-role-selects';
 	const editableRoles = user.roles
@@ -850,12 +889,12 @@ function createUserRow(user) {
 	addBtn.title = 'ロールを追加';
 	addBtn.addEventListener('click', () => {
 		if (selectWrap.querySelectorAll('select').length >= MAX_ROLE_SELECTS) return;
-		selectWrap.appendChild(createRoleSelectRow('user', selectWrap, addBtn, user));
+		selectWrap.appendChild(createRoleSelectRow('user', selectWrap, addBtn, user, reopen));
 		refreshRoleSelects(selectWrap);
 		updateRoleAddBtn(selectWrap, addBtn);
 	});
 	(editableRoles.length > 0 ? editableRoles : ['user']).forEach((role) => {
-		selectWrap.appendChild(createRoleSelectRow(role, selectWrap, addBtn, user));
+		selectWrap.appendChild(createRoleSelectRow(role, selectWrap, addBtn, user, reopen));
 	});
 	selectWrap.addEventListener('change', () => refreshRoleSelects(selectWrap));
 	roleArea.appendChild(selectWrap);
@@ -866,16 +905,14 @@ function createUserRow(user) {
 	saveBtn.type = 'button';
 	saveBtn.className = 'btn btn-primary small-action-button';
 	saveBtn.textContent = '保存';
-	saveBtn.addEventListener('click', () => handleSaveUserRoles(user, selectWrap, saveBtn));
+	saveBtn.addEventListener('click', () => handleSaveUserRoles(user, selectWrap, saveBtn, reopen));
 	actions.appendChild(addBtn);
 	actions.appendChild(saveBtn);
 	roleArea.appendChild(actions);
 
 	refreshRoleSelects(selectWrap);
 	updateRoleAddBtn(selectWrap, addBtn);
-
-	item.appendChild(roleArea);
-	return item;
+	return roleArea;
 }
 
 function formatTermDate(value) {
@@ -884,8 +921,8 @@ function formatTermDate(value) {
 
 const ROLE_TERM_LABELS = { kanbu: '幹部', higopelive: 'Higopelive!!' };
 
-// 任期（満了日・延長申請）と、幹部の延長・承認ボタン（自分自身には出さない）
-function createUserTermRow(user) {
+// 任期（満了日・延長申請）。詳細画面では幹部の延長・承認ボタンも出す（自分自身には出さない）
+function createUserTermRow(user, reopen) {
 	const terms = user.roleTerms || {};
 	const roles = Object.keys(ROLE_TERM_LABELS).filter((role) => terms[role]);
 	if (roles.length === 0) return null;
@@ -903,7 +940,7 @@ function createUserTermRow(user) {
 			badge.textContent = '延長申請中';
 			row.appendChild(badge);
 		}
-		if (role === 'kanbu' && user.internalUserId !== getCurrentInternalUserId()) {
+		if (reopen && role === 'kanbu' && user.internalUserId !== getCurrentInternalUserId()) {
 			const btn = document.createElement('button');
 			btn.type = 'button';
 			btn.className = 'btn btn-primary small-action-button';
@@ -924,6 +961,7 @@ async function handleExtendKanbu(user, term, btn) {
 			const res = await callGasApi('extendUserRole', { internalUserId: user.internalUserId, role: 'kanbu' });
 			if (res.success) {
 				showToast(`任期を${formatTermDate(res.expiresAt)}まで延長しました`);
+				closeModal();
 				fetchUsers();
 			} else {
 				showToast(res.error || '延長に失敗しました', 'error');
@@ -934,7 +972,7 @@ async function handleExtendKanbu(user, term, btn) {
 	}, '処理中');
 }
 
-function createRoleSelectRow(value, selectWrap, addBtn, user) {
+function createRoleSelectRow(value, selectWrap, addBtn, user, reopen) {
 	const row = document.createElement('div');
 	row.className = 'user-role-select-row';
 	const select = createRoleSelect(value);
@@ -946,7 +984,10 @@ function createRoleSelectRow(value, selectWrap, addBtn, user) {
 	removeBtn.addEventListener('click', async () => {
 		const role = select.value;
 		if (role === 'kanbu' && user.roles.indexOf('kanbu') !== -1) {
-			if (!await confirmUserKanbuRemoval(user)) return;
+			const result = await confirmUserKanbuRemoval(user);
+			if (result.navigated) return;
+			reopen();
+			if (!result.confirmed) return;
 			selectWrap.dataset.kanbuRemovalConfirmed = '1';
 		} else if (!confirm(`権限「${role}」を本当に削除しますか？\n（「保存」を押すと反映されます）`)) {
 			return;
@@ -995,19 +1036,25 @@ function updateRoleAddBtn(selectWrap, addBtn) {
 	addBtn.classList.toggle('is-hidden', selectWrap.querySelectorAll('select').length >= MAX_ROLE_SELECTS);
 }
 
-async function handleSaveUserRoles(user, selectWrap, btn) {
+async function handleSaveUserRoles(user, selectWrap, btn, reopen) {
 	const picked = [];
 	selectWrap.querySelectorAll('select').forEach((select) => {
 		if (select.value !== 'user' && picked.indexOf(select.value) === -1) picked.push(select.value);
 	});
 	const roles = picked.length > 0 ? picked : ['user'];
 	const removesKanbu = user.roles.indexOf('kanbu') !== -1 && roles.indexOf('kanbu') === -1;
-	if (removesKanbu && selectWrap.dataset.kanbuRemovalConfirmed !== '1' && !await confirmUserKanbuRemoval(user)) return;
+	if (removesKanbu && selectWrap.dataset.kanbuRemovalConfirmed !== '1') {
+		const result = await confirmUserKanbuRemoval(user);
+		if (result.navigated) return;
+		reopen();
+		if (!result.confirmed) return;
+	}
 	const internalUserId = user.internalUserId;
 	await withButtonLoading(btn, async () => {
 		const res = await callGasApi('updateUserRoles', { internalUserId, roles });
 		if (res.success) {
 			showToast('ロールを更新しました');
+			closeModal();
 			fetchUsers();
 		} else {
 			showToast(res.error || '更新に失敗しました', 'error');

@@ -45,7 +45,7 @@ const TOUR_STEPS = {
 		{ target: '.admin-tabs', title: '管理メニュー', text: 'お知らせ・予約・練習場所・ログ・ユーザー管理・操作回数をタブで切り替えます' },
 		{ target: '#role-switcher', title: '権限切替', text: '複数の権限を持つ場合はここでページを切り替えられます', optional: true },
 		{ context: 'bookingTab', target: '#main-event-block-group', title: '幹部予約の登録', text: '登録先と割り込み不可の場所を選べます。③④は全部屋か個別の部屋を選べます' },
-		{ context: 'usersTab', target: '#kanbu-user-list', title: 'ユーザー管理', text: '任期満了日と延長申請を確認し、「延長」「承認」ができます。幹部権限を外すときは2段階で確認します' }
+		{ context: 'usersTab', target: '#kanbu-user-list', title: 'ユーザー管理', text: '新しく登録した人が上に並び、現在の役職と任期満了日を確認できます。ⓘから権限の変更・任期の「延長」「承認」・アカウント削除ができます。幹部権限を外すときは2段階で確認します' }
 	],
 	'role-higopelive': [
 		{ target: '.admin-tabs', title: 'Higopelive!!メニュー', text: 'ライブの作成と申請の確認をタブで切り替えます' },
