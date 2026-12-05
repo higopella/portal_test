@@ -146,6 +146,14 @@
   .check-list li::before { content: ""; position: absolute; left: 0; top: 6px; width: 11px; height: 11px; border: 1.5px solid var(--primary-dark); border-radius: 2px; }
   .toc ul { list-style: none; padding-left: 1.2em; margin: 4px 0 8px; }
   .guide-status { margin: 24px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--primary-light); color: var(--primary-dark); font-weight: 700; text-align: center; }
+  .table-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 6px 0 12px; }
+  .table-scroll > table { margin: 0; }
+  .table-scroll > table.is-wide { min-width: 40em; }
+  .row > div, .figure { max-width: 100%; min-width: 0; }
+  @media screen and (max-width: 640px) {
+    body { margin: 0; padding: 16px 12px; border-radius: 0; box-shadow: none; }
+    .table-scroll th { white-space: nowrap; }
+  }
   .guide-status[hidden], .toc[hidden] { display: none; }
 </style>
 </head>

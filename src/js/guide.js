@@ -3,6 +3,17 @@
  * 本文はGASが権限に応じて返す。ポータルからはリンクしない
  */
 
+// 画面幅より広い表は、表だけを横スクロールできるように包む
+function wrapGuideTables(content) {
+	content.querySelectorAll('table').forEach((table) => {
+		const wrapper = document.createElement('div');
+		wrapper.className = 'table-scroll';
+		if ((table.rows[0]?.cells.length || 0) >= 5) table.classList.add('is-wide');
+		table.before(wrapper);
+		wrapper.appendChild(table);
+	});
+}
+
 function buildGuideToc(content) {
 	const list = document.getElementById('guide-toc-list');
 	let items = null;
@@ -39,6 +50,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 		const content = document.getElementById('guide-content');
 		// GASのプロジェクト内に置いたガイド本文だけを表示する（利用者の入力は含まない）
 		content.innerHTML = res.html;
+		wrapGuideTables(content);
 		buildGuideToc(content);
 		status.remove();
 	} catch (error) {
