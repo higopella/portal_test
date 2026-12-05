@@ -77,6 +77,65 @@ function showTransferForm(event, onDone) {
 
 	const bar = document.createElement('div');
 	bar.className = 'transfer-bar';
+	const track = document.createElement('div');
+	track.className = 'transfer-bar-track';
+	bar.appendChild(track);
+	const barHint = document.createElement('p');
+	barHint.className = 'transfer-bar-hint';
+	barHint.textContent = 'つまみを左右に動かすと、1分単位で譲る時間を調整できます';
+	const total = Math.max(end - start, 1);
+	// 指でも1分ずつ合わせやすいよう、バーが短いときは少なくとも6px動かして1分にする
+	const MIN_PX_PER_MINUTE = 6;
+	const createHandle = (input, isStart) => {
+		const handle = document.createElement('button');
+		handle.type = 'button';
+		handle.className = 'transfer-handle';
+		handle.setAttribute('aria-label', isStart ? '譲る開始時刻' : '譲る終了時刻');
+		const label = document.createElement('span');
+		label.className = 'transfer-handle-label';
+		handle.appendChild(label);
+		const setMinutes = (value) => {
+			const other = getTimeMinutes((isStart ? toInput : fromInput).value || formatTimeMinutes(isStart ? end : start));
+			const clamped = isStart ? Math.min(Math.max(value, start), other - 1) : Math.max(Math.min(value, end), other + 1);
+			input.value = formatTimeMinutes(clamped);
+			updatePreview();
+		};
+		let drag = null;
+		handle.addEventListener('pointerdown', (e) => {
+			e.preventDefault();
+			handle.setPointerCapture(e.pointerId);
+			const pxPerMinute = Math.max(track.getBoundingClientRect().width / total, MIN_PX_PER_MINUTE);
+			drag = { x: e.clientX, minutes: getTimeMinutes(input.value || formatTimeMinutes(isStart ? start : end)), pxPerMinute };
+			handle.classList.add('is-dragging');
+			handle.focus();
+		});
+		handle.addEventListener('pointermove', (e) => {
+			if (!drag) return;
+			setMinutes(drag.minutes + Math.round((e.clientX - drag.x) / drag.pxPerMinute));
+		});
+		const endDrag = () => {
+			drag = null;
+			handle.classList.remove('is-dragging');
+		};
+		handle.addEventListener('pointerup', endDrag);
+		handle.addEventListener('pointercancel', endDrag);
+		handle.addEventListener('keydown', (e) => {
+			if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+			e.preventDefault();
+			setMinutes(getTimeMinutes(input.value || formatTimeMinutes(isStart ? start : end)) + (e.key === 'ArrowRight' ? 1 : -1));
+		});
+		bar.appendChild(handle);
+		return { handle, label };
+	};
+	const startHandle = createHandle(fromInput, true);
+	const endHandle = createHandle(toInput, false);
+	const positionHandles = () => {
+		[[startHandle, fromInput, start], [endHandle, toInput, end]].forEach(([item, input, fallback]) => {
+			const minutes = Math.min(Math.max(input.value ? getTimeMinutes(input.value) : fallback, start), end);
+			item.handle.style.left = `${((minutes - start) / total) * 100}%`;
+			item.label.textContent = formatTimeMinutes(minutes);
+		});
+	};
 	const createTextInput = (labelText, placeholder) => {
 		const group = document.createElement('div');
 		group.className = 'form-group';
@@ -98,7 +157,7 @@ function showTransferForm(event, onDone) {
 	error.className = 'booking-form-error';
 	error.hidden = true;
 
-	body.append(summary, presets, timeRow, bar);
+	body.append(summary, presets, timeRow, bar, barHint);
 	const bandInput = createTextInput('譲る相手のバンド名', '例: バンドB');
 	const repInput = createTextInput('譲る相手の代表者名', '例: 肥後');
 	body.append(preview, error);
@@ -125,8 +184,9 @@ function showTransferForm(event, onDone) {
 	};
 	function updatePreview() {
 		const range = getRange();
-		bar.textContent = '';
+		track.textContent = '';
 		preview.textContent = '';
+		positionHandles();
 		if (!range) {
 			preview.textContent = `譲る時間は${event.startTime}〜${event.endTime}の範囲で、開始より後の終了時刻を指定してください`;
 			return;
@@ -136,7 +196,7 @@ function showTransferForm(event, onDone) {
 			const part = document.createElement('span');
 			part.className = `transfer-bar-part${segment.isReceiver ? ' is-receiver' : ''}`;
 			part.style.flexGrow = String(segment.to - segment.from);
-			bar.appendChild(part);
+			track.appendChild(part);
 		});
 		preview.textContent = segments.map((segment) => `${formatTimeMinutes(segment.from)}-${formatTimeMinutes(segment.to)} ${segment.label}`).join('\n');
 	}
