@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Higo-Pella Portal 利用ガイド</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm 16mm 14mm; }
+  :root {
+    --primary: #4fc3f7; --primary-dark: #0288d1; --primary-light: #e1f5fe;
+    --text: #1f2937; --sub: #6b7280; --border: #d7e3ea; --danger: #ef4444; --card: #ffffff;
+    --r1b: #4fc3f7; --r1: #e1f5fe; --r2b: #d4a72c; --r2: #fff8d6; --r3b: #5ca66a; --r3: #e7f6e8;
+    --r4b: #b39ddb; --r4: #f3edfb; --mb: #ef4444; --m: #fff1f2;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; color: var(--text); font-size: 10.5pt; line-height: 1.75; margin: 0; }
+  /* ブラウザで見るときはA4の紙のように中央に置き、章の区切りを線で示す */
+  @media screen {
+    html { background: #e5eaee; }
+    body { max-width: 210mm; margin: 24px auto; padding: 18mm 16mm; background: #ffffff; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12); border-radius: 4px; }
+    .chapter, .part { border-top: 2px dashed var(--border); margin-top: 18mm; padding-top: 14mm; }
+    .part, .cover { min-height: 0 !important; padding-bottom: 10mm; }
+  }
+  h1 { font-size: 22pt; margin: 0; }
+  h2 { font-size: 15pt; border-left: 6px solid var(--primary); padding: 2px 0 2px 10px; margin: 0 0 12px; break-after: avoid; }
+  h3 { font-size: 12pt; margin: 18px 0 6px; color: var(--primary-dark); break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 12px 0 4px; break-after: avoid; }
+  p { margin: 4px 0 8px; }
+  ul, ol { margin: 4px 0 10px; padding-left: 1.5em; }
+  li { margin: 2px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0 12px; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1px solid var(--border); padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--primary-light); color: var(--primary-dark); white-space: nowrap; }
+  .chapter { break-before: page; }
+  .part { break-before: page; display: flex; flex-direction: column; justify-content: center; min-height: 230mm; }
+  .part .part-no { color: var(--primary-dark); font-size: 13pt; font-weight: 700; }
+  .part h1 { font-size: 24pt; margin: 6px 0 12px; }
+  .part p { color: var(--sub); font-size: 11pt; }
+  .cover { min-height: 250mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .badge { display: inline-block; background: var(--primary); color: #fff; padding: 4px 12px; border-radius: 999px; font-size: 10pt; font-weight: 700; width: fit-content; }
+  .cover h1 { font-size: 28pt; margin: 18px 0 6px; }
+  .cover .subtitle { font-size: 14pt; color: var(--primary-dark); font-weight: 700; }
+  .cover .meta { margin-top: 36px; color: var(--sub); font-size: 10pt; }
+  .toc ol { padding-left: 1.2em; }
+  .toc li { margin: 3px 0; }
+  .toc .toc-part { font-weight: 700; margin-top: 10px; color: var(--primary-dark); }
+  .note, .warn, .tip { border-radius: 8px; padding: 8px 12px; margin: 8px 0 12px; font-size: 9.8pt; break-inside: avoid; }
+  .note { background: var(--primary-light); border: 1px solid #b3e5fc; }
+  .warn { background: #fff4e5; border: 1px solid #ffd59e; }
+  .tip { background: #f0fdf4; border: 1px solid #bbf7d0; }
+  .note b, .warn b, .tip b { display: block; margin-bottom: 2px; }
+  .figure { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin: 10px 0 14px; background: #f8fbfd; break-inside: avoid; }
+  .figure .caption { font-size: 9pt; color: var(--sub); margin-top: 8px; text-align: center; }
+  .row { display: flex; gap: 14px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+  .steps { counter-reset: step; list-style: none; padding: 0; }
+  .steps > li { counter-increment: step; position: relative; padding-left: 34px; margin: 8px 0; break-inside: avoid; }
+  .steps > li::before { content: counter(step); position: absolute; left: 0; top: 1px; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 700; text-align: center; line-height: 24px; font-size: 10pt; }
+  .kbd { display: inline-block; border: 1px solid var(--border); background: #fff; border-radius: 6px; padding: 0 6px; font-size: 9pt; font-weight: 700; line-height: 1.6; }
+  .btn-m { display: inline-block; border-radius: 6px; padding: 1px 10px; font-size: 9pt; font-weight: 700; border: 1px solid var(--border); background: #fff; }
+  .btn-p { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-d { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .red { color: var(--danger); font-weight: 700; }
+
+  /* 画面イメージ */
+  .phone { width: 250px; border: 7px solid #1f2937; border-radius: 22px; background: #f5f9fb; overflow: hidden; font-size: 8pt; line-height: 1.45; flex-shrink: 0; }
+  .wide-screen { width: 100%; max-width: 560px; border: 6px solid #1f2937; border-radius: 12px; background: #f5f9fb; overflow: hidden; font-size: 8pt; line-height: 1.45; }
+  .m-header { display: flex; align-items: center; gap: 6px; background: #fff; border-bottom: 1px solid var(--border); padding: 6px 8px; font-weight: 700; }
+  .m-header .ttl { flex: 1; color: var(--primary-dark); }
+  .m-icon { width: 20px; height: 20px; border: 1px solid var(--border); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 8pt; background: #fff; }
+  .m-body { padding: 8px; }
+  .m-card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; margin-bottom: 7px; }
+  .m-card .ct { font-weight: 700; margin-bottom: 4px; }
+  .m-notice { border-left: 3px solid var(--primary); padding-left: 6px; margin: 3px 0; }
+  .m-hl { background: var(--primary-light); color: var(--primary-dark); font-weight: 700; }
+  .m-field { margin-bottom: 5px; }
+  .m-label { font-weight: 700; font-size: 7.5pt; }
+  .m-input { border: 1px solid var(--border); border-radius: 5px; background: #fff; padding: 2px 6px; min-height: 18px; color: var(--sub); }
+  .m-input.filled { color: var(--text); }
+  .m-presets span { display: inline-block; border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; margin: 2px 2px 0 0; background: #fff; font-size: 7pt; }
+  .m-presets span.on { border-color: var(--r3b); background: var(--r3); font-weight: 700; }
+  .m-btn { display: block; text-align: center; border-radius: 6px; background: var(--primary); color: #fff; font-weight: 700; padding: 4px; margin-top: 6px; }
+  .m-small { font-size: 6.8pt; color: #888; text-align: center; margin-top: 4px; }
+  .m-err { border: 1px solid var(--danger); background: #fff1f2; color: var(--danger); border-radius: 5px; padding: 3px 6px; margin-bottom: 6px; font-weight: 700; }
+  .m-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .m-modal-bg { background: rgba(15,23,42,0.45); padding: 16px 10px; }
+  .m-modal { background: #fff; border-radius: 8px; overflow: hidden; }
+  .m-modal .mh { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--border); font-weight: 700; }
+  .m-modal .mh .x { margin-left: auto; color: var(--sub); }
+  .m-modal .mb { padding: 6px 8px; }
+  .m-row { margin-bottom: 4px; }
+  .m-row .l { display: block; font-size: 6.8pt; color: var(--sub); font-weight: 700; }
+  .m-row .v { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .m-pill { border-radius: 5px; background: var(--primary); color: #fff; font-weight: 700; padding: 0 7px; font-size: 7pt; }
+  p .m-pill, li .m-pill, td .m-pill { font-size: 9pt; padding: 1px 9px; }
+  .m-pencil { width: 18px; height: 18px; border: 1px solid var(--border); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 7pt; color: var(--primary-dark); }
+  .m-del { text-align: right; color: var(--danger); text-decoration: underline; font-size: 7pt; margin-top: 6px; }
+  .m-check { display: inline-flex; align-items: center; gap: 3px; margin: 1px 8px 1px 0; }
+  .m-box { width: 9px; height: 9px; border: 1px solid #6b7280; border-radius: 2px; display: inline-block; background: #fff; position: relative; flex: 0 0 9px; }
+  .m-box.on { background: var(--primary); border-color: var(--primary); }
+  .m-box.mixed { border-color: var(--primary); }
+  .m-box.mixed::after { content: ""; position: absolute; left: 1px; right: 1px; top: 3px; height: 2px; background: var(--primary); }
+  .m-radio { width: 9px; height: 9px; border: 1px solid #6b7280; border-radius: 50%; display: inline-block; background: #fff; }
+  .m-radio.on { box-shadow: inset 0 0 0 2px #fff; background: var(--primary); border-color: var(--primary); }
+  .m-tabs { display: flex; gap: 3px; overflow: hidden; margin-bottom: 6px; }
+  .m-tabs span { border: 1px solid var(--border); border-radius: 5px; padding: 2px 5px; background: #fff; color: var(--sub); font-weight: 700; font-size: 7pt; white-space: nowrap; }
+  .m-tabs span.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* カレンダー図 */
+  .cal { display: grid; grid-template-columns: 22px 1fr; background: #fff; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .cal-axis { border-right: 1px solid var(--border); }
+  .cal-axis div { height: 26px; font-size: 6.5pt; color: var(--sub); text-align: right; padding-right: 3px; }
+  .cal-day { position: relative; height: 156px; background: repeating-linear-gradient(#fff 0 25px, #e8eef2 25px 26px); }
+  .cal-head { grid-column: 1 / 3; display: flex; justify-content: space-between; padding: 3px 6px; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 7.5pt; }
+  .ev { position: absolute; border-left: 3px solid; border-radius: 3px; padding: 1px 3px; font-size: 6.5pt; line-height: 1.3; overflow: hidden; }
+  .ev b { display: block; font-size: 6.8pt; }
+  .ev .s { color: var(--sub); font-weight: 700; display: block; }
+  .ev .k { color: var(--danger); font-weight: 700; display: block; }
+  .ev1 { border-color: var(--r1b); background: var(--r1); }
+  .ev2 { border-color: var(--r2b); background: var(--r2); }
+  .ev3 { border-color: var(--r3b); background: var(--r3); }
+  .ev4 { border-color: var(--r4b); background: var(--r4); }
+  .evm { border-color: var(--mb); background: var(--m); }
+  .now { position: absolute; left: 0; right: 0; height: 2px; background: var(--danger); }
+  .now::before { content: ""; position: absolute; left: 0; top: 50%; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); transform: translateY(-50%); }
+  .bottom-bar { display: flex; gap: 4px; align-items: center; padding: 5px 6px; background: #fff; border-top: 1px solid var(--border); }
+  .bottom-bar span { flex: 1; text-align: center; border: 1px solid var(--border); border-radius: 5px; font-weight: 700; font-size: 7pt; padding: 1px 0; }
+  .bottom-bar span.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .fab { width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11pt; flex: 0 0 22px !important; border: 0 !important; }
+  .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border-left: 4px solid; vertical-align: middle; margin-right: 4px; }
+
+  /* 図解 */
+  .flow { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .flow .fb { border: 1.5px solid var(--primary); background: #fff; border-radius: 8px; padding: 6px 10px; font-size: 9pt; text-align: center; min-width: 92px; max-width: 150px; }
+  .flow .fb b { display: block; color: var(--primary-dark); }
+  .flow .arr { align-self: center; color: var(--primary-dark); font-weight: 700; font-size: 13pt; }
+  .timeline { position: relative; margin: 32px 10px 86px; height: 12px; background: linear-gradient(90deg, var(--primary) 0 66.6%, #f59e0b 66.6% 88.8%, var(--danger) 88.8% 100%); border-radius: 6px; }
+  .tl-mark { position: absolute; top: -26px; transform: translateX(-50%); font-size: 8.5pt; font-weight: 700; white-space: nowrap; text-align: center; }
+  .tl-mark::after { content: ""; display: block; width: 2px; height: 14px; background: var(--text); margin: 2px auto 0; }
+  .tl-label { position: absolute; top: 18px; transform: translateX(-50%); font-size: 8pt; color: var(--sub); text-align: center; white-space: nowrap; line-height: 1.4; }
+  .tl-mark.end { transform: translateX(-100%); text-align: right; }
+  .tl-mark.end::after { margin: 2px 0 0 auto; }
+  .tl-label.end { transform: translateX(-100%); text-align: right; top: 52px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .check-list li { list-style: none; position: relative; padding-left: 20px; }
+  .check-list li::before { content: ""; position: absolute; left: 0; top: 6px; width: 11px; height: 11px; border: 1.5px solid var(--primary-dark); border-radius: 2px; }
+  .toc ul { list-style: none; padding-left: 1.2em; margin: 4px 0 8px; }
+  .guide-status { margin: 24px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--primary-light); color: var(--primary-dark); font-weight: 700; text-align: center; }
+  .guide-status[hidden], .toc[hidden] { display: none; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <span class="badge">熊本大学アカペラサークル Higo-Pella</span>
+  <h1>Higo-Pella Portal<br>利用ガイド</h1>
+  <div class="subtitle">はじめての人から幹部まで、ポータルの使い方をまとめた手引き</div>
+  <div class="meta">
+    2026年12月5日版<br>
+    ログインした人の権限に応じて、表示される内容が変わります（幹部・管理者向けの部分は該当する人にだけ表示されます）。<br>
+    ※ 画面の図は説明用のイメージです。実際の画面とは細部が異なることがあります。
+  </div>
+</section>
+
+<section class="chapter toc" id="guide-toc" hidden>
+  <h2>目次</h2>
+  <div id="guide-toc-list"></div>
+</section>
+
+<div id="guide-status" class="guide-status">ログイン状態を確認しています...</div>
+<div id="guide-content"></div>
+
+<script src="../src/js/ui.js"></script>
+<script src="../src/js/api.js"></script>
+<script src="../src/js/auth.js"></script>
+<script src="../src/js/guide.js"></script>
+</body>
+</html>
