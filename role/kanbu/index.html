@@ -68,10 +68,21 @@
 
     <div class="admin-tab-panel is-hidden" id="tab-booking">
 
-    <!-- メインカレンダー登録 -->
+    <!-- 幹部予約の登録 -->
     <section class="card">
-      <div class="card-title">メインカレンダー登録</div>
+      <div class="card-title">幹部予約の登録</div>
       <form id="form-main-event" class="notice-form">
+        <div class="admin-form-group">
+          <label class="admin-form-label" for="main-event-target">登録先</label>
+          <select id="main-event-target" class="input-text">
+            <option value="メイン">メイン</option>
+            <option value="LIVE">LIVE（メインに保存・部屋は常に予約可）</option>
+          </select>
+        </div>
+        <div class="admin-form-group" id="main-event-block-group">
+          <span class="admin-form-label">割り込み不可（チェックした場所は一般予約できません）</span>
+          <div id="main-event-block-options" class="main-event-block-options"></div>
+        </div>
         <div class="admin-form-group">
           <label class="admin-form-label" for="main-event-date">日付</label>
           <div class="main-event-grid">

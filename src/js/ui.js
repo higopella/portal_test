@@ -294,6 +294,35 @@ function getBookableRoomKeys() {
   return scheduleRooms.filter((room) => room.bookable).map((room) => room.key);
 }
 
+function getScheduleRoomSubRooms(key) {
+  const subRooms = getScheduleRoom(key)?.subRooms;
+  return Array.isArray(subRooms) ? subRooms : [];
+}
+
+function getScheduleRoomMaxDuration(key) {
+  return getScheduleRoom(key)?.maxDuration || 120;
+}
+
+// 一般予約は「③教室 C205」、部屋名の必要な場所で未設定の旧予約は「部屋名未登録」と表示する
+function getScheduleEventSubRoomText(event) {
+  if (event.subRoom) return event.subRoom;
+  return !event.adminBooking && !event.isAllDay && getScheduleRoomSubRooms(event.room).length > 0 ? "部屋名未登録" : "";
+}
+
+function getScheduleEventPlaceName(event) {
+  const subRoom = getScheduleEventSubRoomText(event);
+  return `${getScheduleRoomDisplayName(event.room)}${subRoom ? ` ${subRoom}` : ""}`;
+}
+
+function getScheduleEventBlockedPlaces(event) {
+  return (event.blocksRooms || []).map((room) => {
+    const listed = event.blockedSubRooms?.[room];
+    const all = getScheduleRoom(room)?.allSubRoomsLabel;
+    if (Array.isArray(listed) && listed.length > 0) return `${getScheduleRoomDisplayName(room)}（${listed.join("・")}）`;
+    return `${getScheduleRoomDisplayName(room)}${all ? `（${all}）` : ""}`;
+  }).join("、");
+}
+
 function applyScheduleRoomColor(element, key) {
   const room = getScheduleRoom(key);
   if (!room) return;
@@ -309,6 +338,21 @@ function getScheduleMinutesFromTime(value) {
 function getScheduleRoomPriority(room) {
   const index = scheduleRooms.findIndex((item) => item.key === room);
   return index === -1 ? 99 : index;
+}
+
+// 部屋名のある場所は同じ時間に複数予約が入るため、場所＋部屋名ごとにレーンを分ける
+function getScheduleLaneKey(event) {
+  return `${event.room}\u0000${event.subRoom || (getScheduleRoomSubRooms(event.room).length > 0 ? `#${event.id}` : "")}`;
+}
+
+function compareScheduleLanes(a, b) {
+  const [roomA, subA] = a.split("\u0000");
+  const [roomB, subB] = b.split("\u0000");
+  if (roomA !== roomB) return getScheduleRoomPriority(roomA) - getScheduleRoomPriority(roomB);
+  const subRooms = getScheduleRoomSubRooms(roomA);
+  const indexA = subRooms.indexOf(subA);
+  const indexB = subRooms.indexOf(subB);
+  return (indexA === -1 ? 99 : indexA) - (indexB === -1 ? 99 : indexB) || subA.localeCompare(subB);
 }
 
 /* 有効高さから初期値・下限を計算 */
@@ -339,16 +383,16 @@ function layoutScheduleTimedEvents(events, timeline, createEventElement) {
   timedEvents.forEach((event) => {
     const start = getScheduleMinutesFromTime(event.startTime);
     const end = getScheduleMinutesFromTime(event.endTime);
-    const overlappingRooms = [...new Set(timedEvents
+    const overlappingLanes = [...new Set(timedEvents
       .filter((candidate) => {
         const candidateStart = getScheduleMinutesFromTime(candidate.startTime);
         const candidateEnd = getScheduleMinutesFromTime(candidate.endTime);
         return candidateEnd > start && end > candidateStart;
       })
-      .map((candidate) => candidate.room))]
-      .sort((a, b) => getScheduleRoomPriority(a) - getScheduleRoomPriority(b));
-    const laneIndex = overlappingRooms.indexOf(event.room);
-    const laneCount = Math.max(overlappingRooms.length, 1);
+      .map(getScheduleLaneKey))]
+      .sort(compareScheduleLanes);
+    const laneIndex = overlappingLanes.indexOf(getScheduleLaneKey(event));
+    const laneCount = Math.max(overlappingLanes.length, 1);
     const element = createEventElement(event, false);
     element.dataset.startTime = event.startTime;
     element.dataset.endTime = event.endTime;
@@ -742,13 +786,14 @@ function showScheduleEventDetail(event, options = {}) {
   const body = document.createElement("div");
   const rows = [
     ["時間", event.isAllDay ? "終日" : `${event.startTime} - ${event.endTime}`],
-    ["練習場所", getScheduleRoomDisplayName(event.room)],
+    ["練習場所", getScheduleEventPlaceName(event)],
     ["バンド名", event.title || "-"],
     ["代表者", event.repName || "-"],
     ["譲ります", event.transferStatus || "なし"]
   ];
   if (event.transferredFrom) rows.push(["譲渡元", event.transferredFrom]);
   if (event.transferredTo) rows.push(["譲渡先", event.transferredTo]);
+  if (event.adminBooking) rows.push(["予約不可の場所", getScheduleEventBlockedPlaces(event) || "なし（割り込み可）"]);
   rows.forEach(([label, value]) => {
     const row = document.createElement("div");
     row.className = "modal-row";

@@ -41,6 +41,7 @@ function bindRolePageEvents() {
 	on('main-event-all-day', 'change', (e) => {
 		document.getElementById('main-event-time-row').classList.toggle('is-hidden', e.target.checked);
 	});
+	on('main-event-target', 'change', updateMainEventBlockOptions);
 	on('btn-admin-search-events', 'click', handleAdminSearchEvents);
 	on('btn-save-rooms', 'click', handleSaveRooms);
 	on('btn-issue-invite', 'click', handleIssueInviteCode);
@@ -112,6 +113,7 @@ async function loadDashboardData() {
 	if (document.getElementById('kanbu-user-list')) tasks.push(fetchUsers());
 	if (document.getElementById('invite-code-list')) tasks.push(fetchInviteCodes());
 	if (document.getElementById('kanbu-room-list')) tasks.push(fetchRooms());
+	if (document.getElementById('main-event-block-options')) tasks.push(loadMainEventRooms());
 	if (document.getElementById('higopelive-live-list')) tasks.push(fetchHigopeliveLives());
 	if (refreshBtn) {
 		await withButtonLoading(refreshBtn, async () => {
@@ -356,6 +358,103 @@ async function handleAdminDeleteEvent(eventId, title, btn) {
 	}, '削除中');
 }
 
+let mainEventRooms = [];
+
+async function loadMainEventRooms() {
+	const container = document.getElementById('main-event-block-options');
+	if (!container || mainEventRooms.length > 0) return;
+	try {
+		const res = await callGasApi('getEnabledRooms');
+		if (!res.success) throw new Error(res.error);
+		mainEventRooms = (res.definitions || []).filter((room) => room.bookable);
+	} catch (e) {
+		container.textContent = '練習場所を取得できませんでした';
+		return;
+	}
+	const targetSelect = document.getElementById('main-event-target');
+	mainEventRooms.forEach((room) => targetSelect.appendChild(new Option(`${room.key}${room.label}`, room.key)));
+	container.textContent = '';
+	mainEventRooms.forEach((room) => container.appendChild(createMainEventBlockRoom(room)));
+	updateMainEventBlockOptions();
+}
+
+// 部屋名のある場所は「全教室／全部屋」と個別の部屋を選べる（全部屋はすべてにチェックと同じ）
+function createMainEventBlockRoom(room) {
+	const wrap = document.createElement('div');
+	wrap.className = 'main-event-block-room';
+	wrap.dataset.room = room.key;
+	const subRooms = Array.isArray(room.subRooms) ? room.subRooms : [];
+	const roomLabel = document.createElement('label');
+	roomLabel.className = 'pin-label';
+	const roomInput = document.createElement('input');
+	roomInput.type = 'checkbox';
+	roomInput.className = 'main-event-block-room-input';
+	roomLabel.append(roomInput, ` ${room.key}${room.label}${subRooms.length > 0 ? `（${room.allSubRoomsLabel || '全部屋'}）` : ''}`);
+	wrap.appendChild(roomLabel);
+	if (subRooms.length === 0) return wrap;
+
+	const subWrap = document.createElement('div');
+	subWrap.className = 'main-event-block-subrooms';
+	const subInputs = subRooms.map((name) => {
+		const label = document.createElement('label');
+		label.className = 'pin-label';
+		const input = document.createElement('input');
+		input.type = 'checkbox';
+		input.className = 'main-event-block-sub';
+		input.value = name;
+		label.append(input, ` ${name}`);
+		subWrap.appendChild(label);
+		return input;
+	});
+	roomInput.addEventListener('change', () => {
+		subInputs.forEach((input) => { input.checked = roomInput.checked; });
+		roomInput.indeterminate = false;
+	});
+	subWrap.addEventListener('change', () => {
+		const checkedCount = subInputs.filter((input) => input.checked).length;
+		roomInput.checked = checkedCount === subInputs.length;
+		roomInput.indeterminate = checkedCount > 0 && checkedCount < subInputs.length;
+	});
+	wrap.appendChild(subWrap);
+	return wrap;
+}
+
+// メインは割り込み可、部屋を登録先にしたときはその場所全体を割り込み不可にするのを初期値にする
+function updateMainEventBlockOptions() {
+	const targetSelect = document.getElementById('main-event-target');
+	const group = document.getElementById('main-event-block-group');
+	if (!targetSelect || !group) return;
+	const target = targetSelect.value;
+	group.classList.toggle('is-hidden', target === 'LIVE');
+	group.querySelectorAll('.main-event-block-room').forEach((wrap) => {
+		const room = wrap.dataset.room;
+		wrap.classList.toggle('is-hidden', target !== 'メイン' && target !== room);
+		wrap.querySelectorAll('input').forEach((input) => {
+			input.checked = target === room;
+			input.indeterminate = false;
+		});
+	});
+}
+
+function getMainEventBlockSelection(target) {
+	const blockedRooms = [];
+	const blockedSubRooms = {};
+	if (target === 'LIVE') return { blockedRooms, blockedSubRooms };
+	document.querySelectorAll('.main-event-block-room:not(.is-hidden)').forEach((wrap) => {
+		const room = wrap.dataset.room;
+		const subInputs = Array.from(wrap.querySelectorAll('.main-event-block-sub'));
+		if (subInputs.length === 0) {
+			if (wrap.querySelector('.main-event-block-room-input').checked) blockedRooms.push(room);
+			return;
+		}
+		const checked = subInputs.filter((input) => input.checked).map((input) => input.value);
+		if (checked.length === 0) return;
+		blockedRooms.push(room);
+		if (checked.length < subInputs.length) blockedSubRooms[room] = checked;
+	});
+	return { blockedRooms, blockedSubRooms };
+}
+
 async function handleAddMainEvent() {
 	const date = document.getElementById('main-event-date').value;
 	const isAllDay = document.getElementById('main-event-all-day').checked;
@@ -363,17 +462,27 @@ async function handleAddMainEvent() {
 	const endTime = document.getElementById('main-event-end').value;
 	const title = document.getElementById('main-event-title').value.trim();
 	const repName = document.getElementById('main-event-rep-name').value.trim();
+	const target = document.getElementById('main-event-target').value;
+	const { blockedRooms, blockedSubRooms } = getMainEventBlockSelection(target);
 	if (!date || !title || (!isAllDay && (!startTime || !endTime))) {
 		showToast('未入力の項目があります', 'error');
 		return;
 	}
 	const btn = document.getElementById('btn-submit-main-event');
 	await withButtonLoading(btn, async () => {
-		const res = await callGasApi('addMainEvent', { date, isAllDay, startTime, endTime, title, repName });
+		const payload = { date, isAllDay, startTime, endTime, title, repName, target, blockedRooms, blockedSubRooms };
+		let res = await callGasApi('addMainEvent', payload);
+		if (!res.success && res.code === 'OVERLAP_CONFIRM_REQUIRED' && Array.isArray(res.overlaps)) {
+			const list = res.overlaps.map((item) => `・${item.room} ${item.time} ${item.title}`).join('\n');
+			if (!confirm(`割り込み不可の場所に既存の予約が${res.overlaps.length}件あります（既存の予約は削除されません）。\n\n${list}\n\nこのまま登録しますか？`)) return;
+			res = await callGasApi('addMainEvent', { ...payload, confirmOverlap: true });
+		}
 		if (res.success) {
 			if (typeof clearScheduleDeviceCache === 'function') await clearScheduleDeviceCache();
-			showToast('メインカレンダーに登録しました');
+			showToast('幹部予約を登録しました');
 			document.getElementById('form-main-event').reset();
+			document.getElementById('main-event-time-row').classList.remove('is-hidden');
+			updateMainEventBlockOptions();
 			fetchLogs();
 		} else {
 			showToast(res.error || '登録に失敗しました', 'error');

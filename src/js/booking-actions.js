@@ -189,7 +189,7 @@ function showKeyReturnForm(event, onDone) {
 	body.className = 'transfer-form key-return-form';
 	const summary = document.createElement('p');
 	summary.className = 'transfer-summary';
-	summary.textContent = `${getScheduleRoomDisplayName(event.room)} ${event.startTime}-${event.endTime} ${event.title}`;
+	summary.textContent = `${getScheduleEventPlaceName(event)} ${event.startTime}-${event.endTime} ${event.title}`;
 
 	const choices = document.createElement('div');
 	choices.className = 'key-return-choices';

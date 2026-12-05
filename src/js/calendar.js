@@ -254,6 +254,13 @@ function createScheduleEventBlock(event, isAllDay) {
   title.className = "schedule-event-title";
   title.textContent = event.title;
   element.appendChild(title);
+  const subRoomText = getScheduleEventSubRoomText(event);
+  if (subRoomText) {
+    const subRoom = document.createElement("span");
+    subRoom.className = "schedule-event-subroom";
+    subRoom.textContent = subRoomText;
+    element.appendChild(subRoom);
+  }
   if (event.transferStatus) {
     const transfer = document.createElement("span");
     transfer.className = "schedule-event-transfer";

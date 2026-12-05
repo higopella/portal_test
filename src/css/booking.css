@@ -39,6 +39,7 @@
 			gap: 6px;
 			margin-bottom: 14px;
 		}
+		.form-group[hidden], .duration-preset[hidden] { display: none; }
 		.form-label {
 			font-size: 0.85rem;
 			font-weight: bold;
