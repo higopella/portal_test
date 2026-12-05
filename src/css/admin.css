@@ -78,7 +78,7 @@
 		#kanbu-user-list { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 		#kanbu-user-list .user-pager { padding: 8px 0; margin-top: 0; border-top: 1px solid var(--border); }
 		.user-item-header { display: flex; align-items: center; gap: 6px; }
-		.user-role-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+		.user-role-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 		.user-role-badge { padding: 1px 8px; border-radius: 999px; background: #f1f5f9; color: var(--text-sub); font-size: 0.72rem; font-weight: bold; line-height: 1.5; }
 		.user-role-badge.is-admin { background: var(--primary-light); color: var(--primary-dark); }
 		.user-role-badge.is-kanbu { background: #e7f6e8; color: #2e7d32; }
@@ -90,7 +90,7 @@
 		.user-delete-button { margin-top: 8px; }
 		.user-term-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 		.user-term-badge { padding: 0 6px; border-radius: 999px; background: #fff4d6; color: #8a5a00; font-size: 0.7rem; font-weight: bold; }
-		.user-item-name { font-weight: bold; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+		.user-item-name { flex: 0 1 15em; font-weight: bold; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 		.user-item-email { font-size: 0.78rem; color: var(--text-sub); word-break: break-all; }
 		.user-item-meta { font-size: 0.72rem; color: var(--text-sub); word-break: break-all; }
 		.user-role-checks { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
