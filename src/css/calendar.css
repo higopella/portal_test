@@ -215,6 +215,16 @@
   color: var(--text-sub);
 }
 
+.schedule-event-key-overdue {
+  display: block;
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.schedule-event-key-overdue[hidden] {
+  display: none;
+}
+
 .schedule-empty {
   position: absolute;
   top: 8px;
@@ -588,3 +598,9 @@
 .transfer-form .duration-presets { display: flex; flex-wrap: wrap; gap: 4px; }
 .transfer-form .duration-preset { min-height: 30px; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); font-size: 0.78rem; cursor: pointer; }
 .transfer-form .booking-form-error { position: static; margin-bottom: 0; padding: 8px 10px; border: 1px solid var(--danger); border-radius: var(--radius); background: #fff1f2; color: var(--danger); font-size: 0.85rem; }
+.key-return-choices { display: flex; flex-direction: column; gap: 8px; }
+.key-return-choice { display: flex; align-items: center; gap: 8px; font-size: 0.95rem; }
+.key-return-choice input { width: 18px; height: 18px; margin: 0; }
+.key-return-choice:has(input:disabled) { color: var(--text-sub); }
+.key-return-note { margin: 0; font-size: 0.78rem; color: var(--text-sub); }
+.modal-row-value.is-key-overdue { color: var(--danger); font-weight: 700; }

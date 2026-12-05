@@ -92,6 +92,8 @@ function showDashboard() {
 	document.getElementById('admin-access-denied-section').style.display = 'none';
 	document.getElementById('admin-dashboard-section').style.display = 'flex';
 	renderRoleSwitcher();
+	const requestedTab = new URLSearchParams(window.location.search).get('tab');
+	if (requestedTab && document.querySelector(`.admin-tab[data-tab="${CSS.escape(requestedTab)}"]`)) switchAdminTab(requestedTab);
 	loadDashboardData();
 }
 
@@ -651,56 +653,35 @@ function showUserInfoModal(user) {
 	showModal(`${user.internalUserId} ${user.nickname}`, body);
 }
 
-// 確認ボタンの位置を変えられる確認ダイアログ（連打での誤削除を防ぐ）
-function showDangerConfirm(title, message, confirmText, confirmFirst) {
-	return new Promise((resolve) => {
-		const body = document.createElement('div');
-		const text = document.createElement('p');
-		text.className = 'user-confirm-message';
-		text.textContent = message;
-		const actions = document.createElement('div');
-		actions.className = `user-confirm-actions${confirmFirst ? ' is-confirm-first' : ''}`;
-		const cancelBtn = document.createElement('button');
-		cancelBtn.type = 'button';
-		cancelBtn.className = 'btn';
-		cancelBtn.textContent = 'キャンセル';
-		const okBtn = document.createElement('button');
-		okBtn.type = 'button';
-		okBtn.className = 'btn btn-danger';
-		okBtn.textContent = confirmText;
-		okBtn.disabled = true;
-		setTimeout(() => { okBtn.disabled = false; }, 800);
-		if (confirmFirst) {
-			actions.appendChild(okBtn);
-			actions.appendChild(cancelBtn);
-		} else {
-			actions.appendChild(cancelBtn);
-			actions.appendChild(okBtn);
-		}
-		body.appendChild(text);
-		body.appendChild(actions);
-		let settled = false;
-		const finish = (value) => {
-			if (settled) return;
-			settled = true;
-			closeModal();
-			resolve(value);
-		};
-		cancelBtn.addEventListener('click', () => finish(false));
-		okBtn.addEventListener('click', () => finish(true));
-		showModal(title, body);
-		const overlay = document.getElementById('app-modal-overlay');
-		overlay?.querySelector('.btn-close')?.addEventListener('click', () => finish(false));
-		overlay?.addEventListener('click', (e) => { if (e.target === overlay) finish(false); });
-	});
+
+function getOtherKanbuNames(internalUserId) {
+	return allUsersCache
+		.filter((u) => u.internalUserId !== internalUserId && u.status === 'active' && (u.roles || []).indexOf('kanbu') !== -1)
+		.map((u) => u.nickname);
+}
+
+function confirmUserKanbuRemoval(user, options = {}) {
+	return confirmKanbuRemoval(Object.assign({
+		targetLabel: `${user.nickname}さん`,
+		otherKanbu: getOtherKanbuNames(user.internalUserId),
+		onSuccessorLink: () => switchAdminTab('users')
+	}, options));
 }
 
 async function handleDeleteUser(user) {
 	const label = `${user.internalUserId} ${user.nickname}`;
-	const first = await showDangerConfirm('アカウント削除の確認（1/2）', `「${label}」のアカウントを削除しますか？`, '削除する', false);
-	if (!first) return;
-	const second = await showDangerConfirm('アカウント削除の最終確認（2/2）', `本当に「${label}」を削除しますか？\n削除すると台帳から消え、元に戻せません。`, '本当に削除する', true);
-	if (!second) return;
+	if ((user.roles || []).indexOf('kanbu') !== -1) {
+		const confirmed = await confirmUserKanbuRemoval(user, {
+			finalText: '本当に削除する',
+			finalNote: `「${label}」のアカウントを削除します。削除すると台帳から消え、元に戻せません。`
+		});
+		if (!confirmed) return;
+	} else {
+		const first = await showDangerConfirm('アカウント削除の確認（1/2）', `「${label}」のアカウントを削除しますか？`, '削除する', false);
+		if (!first) return;
+		const second = await showDangerConfirm('アカウント削除の最終確認（2/2）', `本当に「${label}」を削除しますか？\n削除すると台帳から消え、元に戻せません。`, '本当に削除する', true);
+		if (!second) return;
+	}
 	try {
 		const res = await callGasApi('deleteUser', { internalUserId: user.internalUserId });
 		if (res.success) {
@@ -733,6 +714,8 @@ function createUserRow(user) {
 	info.appendChild(name);
 	info.appendChild(infoBtn);
 	item.appendChild(info);
+	const termRow = createUserTermRow(user);
+	if (termRow) item.appendChild(termRow);
 
 	const roleArea = document.createElement('div');
 	roleArea.className = 'user-role-area';
@@ -758,12 +741,12 @@ function createUserRow(user) {
 	addBtn.title = 'ロールを追加';
 	addBtn.addEventListener('click', () => {
 		if (selectWrap.querySelectorAll('select').length >= MAX_ROLE_SELECTS) return;
-		selectWrap.appendChild(createRoleSelectRow('user', selectWrap, addBtn));
+		selectWrap.appendChild(createRoleSelectRow('user', selectWrap, addBtn, user));
 		refreshRoleSelects(selectWrap);
 		updateRoleAddBtn(selectWrap, addBtn);
 	});
 	(editableRoles.length > 0 ? editableRoles : ['user']).forEach((role) => {
-		selectWrap.appendChild(createRoleSelectRow(role, selectWrap, addBtn));
+		selectWrap.appendChild(createRoleSelectRow(role, selectWrap, addBtn, user));
 	});
 	selectWrap.addEventListener('change', () => refreshRoleSelects(selectWrap));
 	roleArea.appendChild(selectWrap);
@@ -774,7 +757,7 @@ function createUserRow(user) {
 	saveBtn.type = 'button';
 	saveBtn.className = 'btn btn-primary small-action-button';
 	saveBtn.textContent = '保存';
-	saveBtn.addEventListener('click', () => handleSaveUserRoles(user.internalUserId, selectWrap, saveBtn));
+	saveBtn.addEventListener('click', () => handleSaveUserRoles(user, selectWrap, saveBtn));
 	actions.appendChild(addBtn);
 	actions.appendChild(saveBtn);
 	roleArea.appendChild(actions);
@@ -786,7 +769,63 @@ function createUserRow(user) {
 	return item;
 }
 
-function createRoleSelectRow(value, selectWrap, addBtn) {
+function formatTermDate(value) {
+	return String(value || '').replace(/-/g, '/');
+}
+
+const ROLE_TERM_LABELS = { kanbu: '幹部', higopelive: 'Higopelive!!' };
+
+// 任期（満了日・延長申請）と、幹部の延長・承認ボタン（自分自身には出さない）
+function createUserTermRow(user) {
+	const terms = user.roleTerms || {};
+	const roles = Object.keys(ROLE_TERM_LABELS).filter((role) => terms[role]);
+	if (roles.length === 0) return null;
+	const row = document.createElement('div');
+	row.className = 'user-term-row';
+	roles.forEach((role) => {
+		const term = terms[role];
+		const text = document.createElement('span');
+		text.className = 'user-item-meta';
+		text.textContent = `${ROLE_TERM_LABELS[role]} 任期満了日 ${formatTermDate(term.expiresAt)}`;
+		row.appendChild(text);
+		if (role === 'kanbu' && term.extensionRequested) {
+			const badge = document.createElement('span');
+			badge.className = 'user-term-badge';
+			badge.textContent = '延長申請中';
+			row.appendChild(badge);
+		}
+		if (role === 'kanbu' && user.internalUserId !== getCurrentInternalUserId()) {
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'btn btn-primary small-action-button';
+			btn.textContent = term.extensionRequested ? '承認' : '延長';
+			btn.addEventListener('click', () => handleExtendKanbu(user, term, btn));
+			row.appendChild(btn);
+		}
+	});
+	return row;
+}
+
+async function handleExtendKanbu(user, term, btn) {
+	const nextDate = formatTermDate(addMonthsToTermDate(term.expiresAt, 6));
+	const action = term.extensionRequested ? '延長申請を承認' : '任期を延長';
+	if (!confirm(`${user.nickname}さんの幹部の${action}しますか？\n任期満了日: ${formatTermDate(term.expiresAt)} → ${nextDate}`)) return;
+	await withButtonLoading(btn, async () => {
+		try {
+			const res = await callGasApi('extendUserRole', { internalUserId: user.internalUserId, role: 'kanbu' });
+			if (res.success) {
+				showToast(`任期を${formatTermDate(res.expiresAt)}まで延長しました`);
+				fetchUsers();
+			} else {
+				showToast(res.error || '延長に失敗しました', 'error');
+			}
+		} catch (e) {
+			showToast('延長に失敗しました', 'error');
+		}
+	}, '処理中');
+}
+
+function createRoleSelectRow(value, selectWrap, addBtn, user) {
 	const row = document.createElement('div');
 	row.className = 'user-role-select-row';
 	const select = createRoleSelect(value);
@@ -795,9 +834,14 @@ function createRoleSelectRow(value, selectWrap, addBtn) {
 	removeBtn.className = 'btn btn-danger small-action-button';
 	removeBtn.textContent = '×';
 	removeBtn.title = 'このロールを削除';
-	removeBtn.addEventListener('click', () => {
+	removeBtn.addEventListener('click', async () => {
 		const role = select.value;
-		if (!confirm(`権限「${role}」を本当に削除しますか？\n（「保存」を押すと反映されます）`)) return;
+		if (role === 'kanbu' && user.roles.indexOf('kanbu') !== -1) {
+			if (!await confirmUserKanbuRemoval(user)) return;
+			selectWrap.dataset.kanbuRemovalConfirmed = '1';
+		} else if (!confirm(`権限「${role}」を本当に削除しますか？\n（「保存」を押すと反映されます）`)) {
+			return;
+		}
 		row.remove();
 		refreshRoleSelects(selectWrap);
 		updateRoleAddBtn(selectWrap, addBtn);
@@ -842,12 +886,15 @@ function updateRoleAddBtn(selectWrap, addBtn) {
 	addBtn.classList.toggle('is-hidden', selectWrap.querySelectorAll('select').length >= MAX_ROLE_SELECTS);
 }
 
-async function handleSaveUserRoles(internalUserId, selectWrap, btn) {
+async function handleSaveUserRoles(user, selectWrap, btn) {
 	const picked = [];
 	selectWrap.querySelectorAll('select').forEach((select) => {
 		if (select.value !== 'user' && picked.indexOf(select.value) === -1) picked.push(select.value);
 	});
 	const roles = picked.length > 0 ? picked : ['user'];
+	const removesKanbu = user.roles.indexOf('kanbu') !== -1 && roles.indexOf('kanbu') === -1;
+	if (removesKanbu && selectWrap.dataset.kanbuRemovalConfirmed !== '1' && !await confirmUserKanbuRemoval(user)) return;
+	const internalUserId = user.internalUserId;
 	await withButtonLoading(btn, async () => {
 		const res = await callGasApi('updateUserRoles', { internalUserId, roles });
 		if (res.success) {

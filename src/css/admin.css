@@ -78,9 +78,8 @@
 		.user-info-button { width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--card); color: var(--primary-dark); font-size: 1rem; line-height: 1; cursor: pointer; }
 		.user-info-button:hover, .user-info-button:focus-visible { background: var(--primary-light); }
 		.user-delete-button { margin-top: 8px; }
-		.user-confirm-message { margin: 0; white-space: pre-line; font-size: 0.9rem; }
-		.user-confirm-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
-		.user-confirm-actions.is-confirm-first { margin-top: 48px; }
+		.user-term-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+		.user-term-badge { padding: 2px 8px; border-radius: 999px; background: #fff4d6; color: #8a5a00; font-size: 0.74rem; font-weight: bold; }
 		.user-item-name { font-weight: bold; font-size: 0.9rem; }
 		.user-item-email { font-size: 0.78rem; color: var(--text-sub); word-break: break-all; }
 		.user-item-meta { font-size: 0.76rem; color: var(--text-sub); word-break: break-all; }

@@ -105,7 +105,7 @@ let appModalOnClose = null;
 function showModal(titleText, contentElement, options = {}) {
   closeModal();
   const overlay = document.createElement("div");
-  overlay.className = "modal-overlay";
+  overlay.className = `modal-overlay${options.position === "top" ? " modal-overlay-top" : ""}`;
   overlay.id = "app-modal-overlay";
 
   const modal = document.createElement("div");
@@ -146,6 +146,116 @@ function closeModal() {
   const onClose = appModalOnClose;
   appModalOnClose = null;
   onClose?.();
+}
+
+// 確認ダイアログ。confirmFirstで確定ボタンを左に置き、連打での誤操作を防ぐ
+function showStepConfirm({ title, message, content, confirmText, cancelText = "キャンセル", confirmClass = "btn-danger", confirmFirst = false, position = "center", delayMs = 800, confirmDisabled = false }) {
+  return new Promise((resolve) => {
+    const body = document.createElement("div");
+    if (message) {
+      const text = document.createElement("p");
+      text.className = "user-confirm-message";
+      text.textContent = message;
+      body.appendChild(text);
+    }
+    if (content) body.appendChild(content);
+    const actions = document.createElement("div");
+    actions.className = `user-confirm-actions${confirmFirst ? " is-confirm-first" : ""}`;
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "btn";
+    cancelBtn.textContent = cancelText;
+    const okBtn = document.createElement("button");
+    okBtn.type = "button";
+    okBtn.className = `btn ${confirmClass}`;
+    okBtn.textContent = confirmText;
+    okBtn.disabled = true;
+    if (!confirmDisabled) setTimeout(() => { okBtn.disabled = false; }, delayMs);
+    if (confirmFirst) actions.append(okBtn, cancelBtn);
+    else actions.append(cancelBtn, okBtn);
+    body.appendChild(actions);
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      closeModal();
+      resolve(value);
+    };
+    cancelBtn.addEventListener("click", () => finish(false));
+    okBtn.addEventListener("click", () => finish(true));
+    showModal(title, body, { position, onClose: () => finish(false) });
+  });
+}
+
+function showDangerConfirm(title, message, confirmText, confirmFirst) {
+  return showStepConfirm({ title, message, confirmText, confirmFirst });
+}
+
+// 幹部権限が外れる操作（辞退・権限削除・アカウント削除）の2段階確認
+async function confirmKanbuRemoval({ targetLabel, otherKanbu, onSuccessorLink, finalText = "幹部権限を外す", finalNote = "" }) {
+  const firstContent = document.createElement("div");
+  const firstText = document.createElement("p");
+  firstText.className = "user-confirm-message";
+  firstText.textContent = `${targetLabel}の幹部権限がなくなります。幹部の特別予約権利・ユーザー管理などの幹部の機能が使えなくなります。後任の幹部を登録しましたか？`;
+  const link = document.createElement("button");
+  link.type = "button";
+  link.className = "kanbu-successor-link";
+  link.textContent = "ユーザー管理で後任を登録する";
+  link.addEventListener("click", () => {
+    closeModal();
+    onSuccessorLink();
+  });
+  firstContent.append(firstText, link);
+  const first = await showStepConfirm({
+    title: "幹部権限の確認（1/2）",
+    content: firstContent,
+    confirmText: "次へ",
+    confirmClass: "btn-primary",
+    delayMs: 0
+  });
+  if (!first) return false;
+
+  const secondContent = document.createElement("div");
+  const listTitle = document.createElement("p");
+  listTitle.className = "user-confirm-message";
+  const hasOthers = otherKanbu.length > 0;
+  listTitle.textContent = hasOthers ? "そのほかの幹部:" : "ほかに幹部がいません。先に後任に幹部権限を付与してください";
+  if (!hasOthers) listTitle.classList.add("is-danger");
+  secondContent.appendChild(listTitle);
+  if (hasOthers) {
+    const list = document.createElement("ul");
+    list.className = "kanbu-other-list";
+    otherKanbu.forEach((name) => {
+      const item = document.createElement("li");
+      item.textContent = name;
+      list.appendChild(item);
+    });
+    secondContent.appendChild(list);
+  }
+  if (finalNote) {
+    const note = document.createElement("p");
+    note.className = "user-confirm-message";
+    note.textContent = finalNote;
+    secondContent.appendChild(note);
+  }
+  return showStepConfirm({
+    title: "幹部権限の最終確認（2/2）",
+    content: secondContent,
+    confirmText: finalText,
+    confirmFirst: true,
+    position: "top",
+    delayMs: 1000,
+    confirmDisabled: !hasOthers
+  });
+}
+
+// GASの任期計算と同じく、月末を超える日は月末に丸める
+function addMonthsToTermDate(value, months) {
+  const [year, month, day] = String(value).split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + months, 1));
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(day, lastDay));
+  return date.toISOString().slice(0, 10);
 }
 
 // カレンダー表示の共通規格（Home・予約ページで共有）
@@ -328,8 +438,51 @@ function scrollScheduleToToday(container, className) {
 
 function startScheduleCurrentTimeUpdates() {
   updateScheduleCurrentTimeIndicators();
+  updateScheduleKeyOverdueBadges();
   if (window.scheduleCurrentTimeTimer) clearInterval(window.scheduleCurrentTimeTimer);
-  window.scheduleCurrentTimeTimer = setInterval(updateScheduleCurrentTimeIndicators, 60 * 1000);
+  window.scheduleCurrentTimeTimer = setInterval(() => {
+    updateScheduleCurrentTimeIndicators();
+    updateScheduleKeyOverdueBadges();
+  }, 60 * 1000);
+}
+
+// 端末の時計のずれで未返却の表示が端末ごとに変わらないよう、GASの時刻を基準にする
+let scheduleServerTimeOffsetMs = 0;
+const SCHEDULE_KEY_OVERDUE_GRACE_MS = 30 * 60 * 1000;
+
+function setScheduleServerTime(serverTime) {
+  if (Number.isFinite(serverTime)) scheduleServerTimeOffsetMs = serverTime - Date.now();
+}
+
+function getScheduleNowMs() {
+  return Date.now() + scheduleServerTimeOffsetMs;
+}
+
+function parseScheduleEventTime(value) {
+  return new Date(String(value).replace(/-/g, "/").replace("T", " ")).getTime();
+}
+
+function isScheduleEventStarted(event) {
+  return parseScheduleEventTime(event.start) <= getScheduleNowMs();
+}
+
+function isScheduleKeyOverdue(event) {
+  return Boolean(event.requiresKey) && !event.keyStatus &&
+    getScheduleNowMs() >= parseScheduleEventTime(event.end) + SCHEDULE_KEY_OVERDUE_GRACE_MS;
+}
+
+function updateScheduleKeyOverdueBadges() {
+  const now = getScheduleNowMs();
+  document.querySelectorAll("[data-key-due]").forEach((badge) => {
+    badge.hidden = now < Number(badge.dataset.keyDue);
+  });
+}
+
+function getScheduleKeyStatusText(event) {
+  const at = event.keyAt ? ` ${event.keyAt.slice(5).replace("-", "/")}` : "";
+  if (event.keyStatus === "returned") return `返却済み（${event.keyName}${at}）`;
+  if (event.keyStatus === "entrusted") return `${event.keyName}さんに委託（${at.trim()}）`;
+  return isScheduleKeyOverdue(event) ? "🔑未返却" : "未登録";
 }
 
 /* ---------- 縦軸ズーム（ピンチ・Ctrl+ホイール） ---------- */
@@ -626,6 +779,29 @@ function showScheduleEventDetail(event, options = {}) {
     }
     body.appendChild(row);
   });
+  if (event.requiresKey) {
+    const row = document.createElement("div");
+    row.className = "modal-row";
+    const labelEl = document.createElement("span");
+    labelEl.className = "modal-row-label";
+    labelEl.textContent = "鍵の状態";
+    const line = document.createElement("div");
+    line.className = "modal-row-line";
+    const valueEl = document.createElement("span");
+    valueEl.className = `modal-row-value${isScheduleKeyOverdue(event) ? " is-key-overdue" : ""}`;
+    valueEl.textContent = getScheduleKeyStatusText(event);
+    line.appendChild(valueEl);
+    if (typeof options.onKeyReturn === "function" && isScheduleEventStarted(event)) {
+      const keyBtn = document.createElement("button");
+      keyBtn.type = "button";
+      keyBtn.className = "btn btn-primary modal-inline-btn";
+      keyBtn.textContent = event.keyStatus ? "修正" : "登録";
+      keyBtn.addEventListener("click", () => options.onKeyReturn(event));
+      line.appendChild(keyBtn);
+    }
+    row.append(labelEl, line);
+    body.appendChild(row);
+  }
   if (typeof options.onDelete === "function") {
     const deleteBtn = document.createElement("button");
     deleteBtn.type = "button";

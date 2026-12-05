@@ -19,6 +19,8 @@ const CONFIG = {
     LAST_ACCESS_TIME: "higopella_last_access_time",
     LAST_LOGIN_AT: "higopella_last_login_at",
     ROLES: "higopella_roles",
+    ROLE_TERMS: "higopella_role_terms",
+    INTERNAL_USER_ID: "higopella_internal_user_id",
     SESSION_VERIFIED_AT: "higopella_session_verified_at"
   }
 };
@@ -52,6 +54,8 @@ function setUserLogin(status) {
   } else {
     sessionStorage.removeItem(CONFIG.STORAGE_KEYS.IS_LOGGED_IN);
     sessionStorage.removeItem(CONFIG.STORAGE_KEYS.SESSION_VERIFIED_AT);
+    sessionStorage.removeItem(CONFIG.STORAGE_KEYS.ROLE_TERMS);
+    sessionStorage.removeItem(CONFIG.STORAGE_KEYS.INTERNAL_USER_ID);
     clearCurrentIdToken();
   }
   syncDrawerLogoutVisibility();
@@ -95,6 +99,23 @@ function hasRole(role) {
   return roles.indexOf(role) !== -1;
 }
 
+function setUserRoleTerms(roleTerms) {
+  sessionStorage.setItem(CONFIG.STORAGE_KEYS.ROLE_TERMS, JSON.stringify(roleTerms && typeof roleTerms === 'object' ? roleTerms : {}));
+}
+
+function getUserRoleTerms() {
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(CONFIG.STORAGE_KEYS.ROLE_TERMS) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function getCurrentInternalUserId() {
+  return sessionStorage.getItem(CONFIG.STORAGE_KEYS.INTERNAL_USER_ID) || '';
+}
+
 function markSessionVerified() {
   sessionStorage.setItem(CONFIG.STORAGE_KEYS.SESSION_VERIFIED_AT, String(Date.now()));
 }
@@ -128,6 +149,8 @@ function clearLoginHistory() {
 function applyAuthenticatedUser(user) {
   setUserLogin(true);
   setUserRoles(user && Array.isArray(user.roles) ? user.roles : (user && user.role ? [user.role] : []));
+  setUserRoleTerms(user && user.roleTerms);
+  if (user && user.internalUserId) sessionStorage.setItem(CONFIG.STORAGE_KEYS.INTERNAL_USER_ID, user.internalUserId);
   recordLoginHistory();
   markSessionVerified();
 }

@@ -398,6 +398,26 @@ body {
   max-width: 480px;
 }
 
+.modal-overlay-top {
+  align-items: flex-start;
+  padding-top: 8vh;
+}
+
+/* 確認ダイアログ（ui.js showStepConfirm） */
+.user-confirm-message { margin: 0; white-space: pre-line; font-size: 0.9rem; }
+.user-confirm-message.is-danger { color: var(--danger); font-weight: bold; }
+.user-confirm-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.user-confirm-actions.is-confirm-first { margin-top: 48px; }
+.kanbu-successor-link { align-self: flex-start; margin-top: 10px; padding: 0; border: 0; background: none; color: var(--primary-dark); font-size: 0.88rem; text-decoration: underline; cursor: pointer; }
+.kanbu-other-list { margin: 6px 0 0; padding-left: 1.4em; font-size: 0.9rem; }
+
+/* ホームの任期のお知らせ・ポップアップ */
+.role-term-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; border-left: 4px solid #f59e0b; }
+.role-term-notice-text { margin: 0; font-size: 0.9rem; font-weight: bold; }
+.role-term-notice-link { width: auto; text-decoration: none; }
+.role-term-popup-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.role-term-decline-btn { border-color: var(--danger); color: var(--danger); background: var(--card); }
+
 .app-progress {
   position: fixed;
   top: calc(var(--header-height) + 10px);

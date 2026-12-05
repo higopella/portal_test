@@ -113,6 +113,7 @@ function createScheduleEventElement(event, isAllDay) {
 			if (isScheduleEventNotEnded(event)) options.onTransfer = (target) => showTransferForm(target, () => bookingScheduleController?.refresh(true));
 			options.onDelete = handleDeleteBooking;
 		}
+		if (event.requiresKey) options.onKeyReturn = (target) => showKeyReturnForm(target, () => bookingScheduleController?.refresh(true));
 		showScheduleEventDetail(event, options);
 	});
 	return eventElement;

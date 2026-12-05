@@ -126,6 +126,7 @@
 		.event-time { font-size: 0.85rem; color: var(--text-sub); }
 		.booking-time-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 		.full-width-booking-button { width: 100%; margin-top: 8px; }
+		.booking-form-note { margin: 8px 0 0; font-size: 0.75rem; color: #888; text-align: center; line-height: 1.5; }
 		.search-panel-hidden { display: none; }
 		.search-form { margin-bottom: 20px; }
 		.full-width-search-button { width: 100%; }

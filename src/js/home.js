@@ -17,6 +17,8 @@ function renderHomeView() {
 			homeDataLoaded = true;
 			calcNextMeeting();
 			loadHomeDataInOrder();
+			renderRoleTermNotice();
+			showRoleTermPopup();
 		}
 	} else if (!getCurrentIdToken()) {
 		loginSec.style.display = 'block';
@@ -213,9 +215,197 @@ function createHomeScheduleEvent(event, isAllDay) {
 			};
 			if (isScheduleEventNotEnded(event)) options.onTransfer = (target) => showTransferForm(target, () => homeScheduleController?.refresh(true));
 		}
+		if (event.requiresKey) options.onKeyReturn = (target) => showKeyReturnForm(target, () => homeScheduleController?.refresh(true));
 		showScheduleEventDetail(event, options);
 	});
 	return element;
+}
+
+/* ===== 役職の任期（幹部・Higopelive!!） ===== */
+
+const ROLE_TERM_SNOOZE_MS = 24 * 60 * 60 * 1000;
+const KANBU_USERS_URL = 'role/kanbu/?tab=users';
+
+function formatRoleTermDate(value) {
+	return String(value || '').replace(/-/g, '/');
+}
+
+function getRoleTermSnoozeKey(role, term) {
+	return `higopella_role_term_snooze:${role}:${term.expiresAt}`;
+}
+
+function isRoleTermSnoozed(role, term) {
+	const at = Number(localStorage.getItem(getRoleTermSnoozeKey(role, term)));
+	return Number.isFinite(at) && Date.now() - at < ROLE_TERM_SNOOZE_MS;
+}
+
+function getHeldRoleTerm(role) {
+	return getUserRoles().indexOf(role) !== -1 ? getUserRoleTerms()[role] || null : null;
+}
+
+// 幹部になって12ヶ月を過ぎたら、ホーム上部に後任登録のお知らせを出す
+function renderRoleTermNotice() {
+	document.getElementById('role-term-notice')?.remove();
+	const term = getHeldRoleTerm('kanbu');
+	if (!term || !term.successorNotice) return;
+	const section = document.createElement('section');
+	section.id = 'role-term-notice';
+	section.className = 'card role-term-notice';
+	const text = document.createElement('p');
+	text.className = 'role-term-notice-text';
+	text.textContent = `次の幹部を登録してください（幹部の任期満了日: ${formatRoleTermDate(term.expiresAt)}${term.extensionRequested ? '・延長申請中' : ''}）`;
+	const link = document.createElement('a');
+	link.className = 'btn btn-primary role-term-notice-link';
+	link.href = KANBU_USERS_URL;
+	link.textContent = 'ユーザー管理へ';
+	section.append(text, link);
+	document.getElementById('main-section')?.prepend(section);
+}
+
+// 満了2ヶ月前から、ホームを開いたときに任期のポップアップを出す（「あとで」で1日表示しない）
+function showRoleTermPopup() {
+	if (document.getElementById('app-modal-overlay')) return;
+	const kanbu = getHeldRoleTerm('kanbu');
+	if (kanbu && kanbu.expiringSoon && !kanbu.extensionRequested && !isRoleTermSnoozed('kanbu', kanbu)) {
+		openRoleTermPopup('kanbu', kanbu);
+		return;
+	}
+	const live = getHeldRoleTerm('higopelive');
+	if (live && live.expiringSoon && !isRoleTermSnoozed('higopelive', live)) openRoleTermPopup('higopelive', live);
+}
+
+function openRoleTermPopup(role, term) {
+	const isKanbu = role === 'kanbu';
+	let handled = false;
+	const body = document.createElement('div');
+	body.className = 'role-term-popup';
+	const message = document.createElement('p');
+	message.className = 'user-confirm-message';
+	message.textContent = isKanbu
+		? `幹部の任期満了日は${formatRoleTermDate(term.expiresAt)}です。満了日になると幹部の権限がなくなります。\n後任の幹部を登録してください。`
+		: `Higopelive!!の任期満了日は${formatRoleTermDate(term.expiresAt)}です。続ける場合は延長してください。`;
+	body.appendChild(message);
+	const actions = document.createElement('div');
+	actions.className = 'role-term-popup-actions';
+	const addAction = (text, className, onClick) => {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.className = `btn ${className}`;
+		button.textContent = text;
+		button.addEventListener('click', async () => {
+			handled = true;
+			const done = await onClick();
+			if (done === false) openRoleTermPopup(role, term);
+		});
+		actions.appendChild(button);
+	};
+	const snooze = () => localStorage.setItem(getRoleTermSnoozeKey(role, term), String(Date.now()));
+	if (isKanbu) {
+		addAction('ユーザー管理で後任を登録する', 'btn-primary', () => {
+			snooze();
+			window.location.href = KANBU_USERS_URL;
+		});
+		addAction('延長を申請', '', () => requestOwnRoleExtension(role, term));
+	} else {
+		addAction('延長', 'btn-primary', () => requestOwnRoleExtension(role, term));
+	}
+	addAction('辞退', 'role-term-decline-btn', () => declineOwnRole(role));
+	addAction('あとで', '', () => {
+		snooze();
+		closeModal();
+	});
+	body.appendChild(actions);
+	showModal(isKanbu ? '幹部の任期について' : 'Higopelive!!の任期について', body, {
+		onClose: () => {
+			if (!handled) snooze();
+		}
+	});
+}
+
+// 幹部は承認待ちになり、Higopelive!!はその場で延長される。キャンセル時はfalseを返してポップアップに戻す
+async function requestOwnRoleExtension(role, term) {
+	const isKanbu = role === 'kanbu';
+	const nextDate = formatRoleTermDate(addMonthsToTermDate(term.expiresAt, isKanbu ? 6 : 24));
+	const confirmed = await showStepConfirm({
+		title: isKanbu ? '任期延長の申請' : '任期の延長',
+		message: isKanbu
+			? `幹部の任期を6ヶ月延長するよう申請します。\nほかの幹部または管理者が承認すると、任期満了日が${nextDate}になります。`
+			: `任期を2年延長します。\n新しい任期満了日: ${nextDate}`,
+		confirmText: isKanbu ? '申請する' : '確定',
+		confirmClass: 'btn-primary',
+		delayMs: 0
+	});
+	if (!confirmed) return false;
+	showProgressIndicator('処理しています...');
+	try {
+		const res = await callGasApi('requestRoleExtension', { role });
+		hideProgressIndicator();
+		if (!res.success) {
+			showToast(res.error || '処理に失敗しました', 'error');
+			return true;
+		}
+		setUserRoleTerms(res.roleTerms);
+		renderRoleTermNotice();
+		showToast(isKanbu ? '延長を申請しました。承認をお待ちください' : `任期を${nextDate}まで延長しました`);
+	} catch (e) {
+		hideProgressIndicator();
+		showToast('処理に失敗しました', 'error');
+	}
+	return true;
+}
+
+async function declineOwnRole(role) {
+	let confirmed;
+	if (role === 'kanbu') {
+		showProgressIndicator('幹部の一覧を確認しています...');
+		let otherKanbu = [];
+		try {
+			const res = await callGasApi('getMyRoleTerms');
+			hideProgressIndicator();
+			if (!res.success) {
+				showToast(res.error || '確認に失敗しました', 'error');
+				return true;
+			}
+			otherKanbu = res.otherKanbu || [];
+		} catch (e) {
+			hideProgressIndicator();
+			showToast('確認に失敗しました', 'error');
+			return true;
+		}
+		confirmed = await confirmKanbuRemoval({
+			targetLabel: 'あなた',
+			otherKanbu,
+			onSuccessorLink: () => { window.location.href = KANBU_USERS_URL; },
+			finalText: '辞退する'
+		});
+	} else {
+		confirmed = await showStepConfirm({
+			title: 'Higopelive!!の辞退',
+			message: 'Higopelive!!の権限がなくなり、ライブの管理ができなくなります。辞退しますか？',
+			confirmText: '辞退する',
+			confirmFirst: true
+		});
+	}
+	if (!confirmed) return false;
+	showProgressIndicator('処理しています...');
+	try {
+		const res = await callGasApi('declineRole', { role });
+		hideProgressIndicator();
+		if (!res.success) {
+			showToast(res.error || '辞退に失敗しました', 'error');
+			return true;
+		}
+		setUserRoles(res.roles);
+		const terms = getUserRoleTerms();
+		delete terms[role];
+		setUserRoleTerms(terms);
+		renderRoleTermNotice();
+		showToast('辞退しました');
+	} catch (e) {
+		hideProgressIndicator();
+		showToast('辞退に失敗しました', 'error');
+	}
+	return true;
 }
 
 function renderNoticeText(text) {

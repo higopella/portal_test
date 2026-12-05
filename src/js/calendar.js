@@ -195,6 +195,7 @@ async function initScheduleCalendar({ host, loadEvents, createEventElement, defa
     lastRevisionCheckAt = Date.now();
     try {
       const result = await callGasApi("getScheduleRevision");
+      if (result?.success) setScheduleServerTime(result.serverTime);
       if (result?.success && result.revision && result.revision !== knownRevision) {
         knownRevision = result.revision;
         await refresh(false, true);
@@ -240,6 +241,7 @@ async function fetchScheduleEventsFromGas(start, end, forceRefresh) {
     forceRefresh
   });
   if (!result.success) throw new Error(result.error || "予定の取得に失敗しました");
+  setScheduleServerTime(result.serverTime);
   return { events: result.events, revision: result.revision, rooms: result.rooms };
 }
 
@@ -257,6 +259,14 @@ function createScheduleEventBlock(event, isAllDay) {
     transfer.className = "schedule-event-transfer";
     transfer.textContent = event.transferStatus;
     element.appendChild(transfer);
+  }
+  if (event.requiresKey && !event.keyStatus) {
+    const badge = document.createElement("span");
+    badge.className = "schedule-event-key-overdue";
+    badge.textContent = "🔑未返却";
+    badge.dataset.keyDue = String(parseScheduleEventTime(event.end) + SCHEDULE_KEY_OVERDUE_GRACE_MS);
+    badge.hidden = !isScheduleKeyOverdue(event);
+    element.appendChild(badge);
   }
   return element;
 }

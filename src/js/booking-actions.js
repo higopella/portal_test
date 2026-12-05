@@ -1,5 +1,5 @@
 /**
- * 予約の詳細から行う操作（譲るなど）を、予約ページとホームで共有する (src/js/booking-actions.js)
+ * 予約の詳細から行う操作（譲る・鍵の登録など）を、予約ページとホームで共有する (src/js/booking-actions.js)
  */
 
 function getTimeMinutes(value) {
@@ -181,4 +181,105 @@ function showTransferForm(event, onDone) {
 
 	showModal('予約を譲る', body);
 	updatePreview();
+}
+
+// 委託は同じ部屋・同じ日に後の予約がある場合だけ選べる
+function showKeyReturnForm(event, onDone) {
+	const body = document.createElement('div');
+	body.className = 'transfer-form key-return-form';
+	const summary = document.createElement('p');
+	summary.className = 'transfer-summary';
+	summary.textContent = `${getScheduleRoomDisplayName(event.room)} ${event.startTime}-${event.endTime} ${event.title}`;
+
+	const choices = document.createElement('div');
+	choices.className = 'key-return-choices';
+	const radioName = `key-status-${Date.now()}`;
+	const createChoice = (value, labelText, disabled) => {
+		const label = document.createElement('label');
+		label.className = 'key-return-choice';
+		const input = document.createElement('input');
+		input.type = 'radio';
+		input.name = radioName;
+		input.value = value;
+		input.disabled = disabled;
+		label.append(input, document.createTextNode(labelText));
+		choices.appendChild(label);
+		return input;
+	};
+	const returnedInput = createChoice('returned', '返却', false);
+	const entrustedInput = createChoice('entrusted', '委託（次の予約の人に渡す）', !event.canEntrust);
+	(event.keyStatus === 'entrusted' && event.canEntrust ? entrustedInput : returnedInput).checked = true;
+
+	const note = document.createElement('p');
+	note.className = 'key-return-note';
+	note.textContent = '同じ部屋で後に予約がないため、委託は選べません';
+	note.hidden = Boolean(event.canEntrust);
+
+	const group = document.createElement('div');
+	group.className = 'form-group';
+	const nameLabel = document.createElement('label');
+	nameLabel.className = 'form-label';
+	const nameText = document.createElement('span');
+	const nameInput = document.createElement('input');
+	nameInput.type = 'text';
+	nameInput.className = 'form-control';
+	nameInput.maxLength = 50;
+	nameInput.placeholder = '例: 肥後';
+	nameInput.value = event.keyName || '';
+	nameLabel.append(nameText, nameInput);
+	group.appendChild(nameLabel);
+	const updateNameLabel = () => {
+		nameText.textContent = entrustedInput.checked ? '鍵を渡した相手の氏名' : '返却した人の氏名';
+	};
+	[returnedInput, entrustedInput].forEach((input) => input.addEventListener('change', updateNameLabel));
+	updateNameLabel();
+
+	const error = document.createElement('div');
+	error.className = 'booking-form-error';
+	error.hidden = true;
+	const actions = document.createElement('div');
+	actions.className = 'transfer-actions';
+	const cancelBtn = document.createElement('button');
+	cancelBtn.type = 'button';
+	cancelBtn.className = 'btn';
+	cancelBtn.textContent = 'キャンセル';
+	cancelBtn.addEventListener('click', closeModal);
+	const submitBtn = document.createElement('button');
+	submitBtn.type = 'button';
+	submitBtn.className = 'btn btn-primary';
+	submitBtn.textContent = '登録';
+	actions.append(cancelBtn, submitBtn);
+	body.append(summary, choices, note, group, error, actions);
+
+	submitBtn.addEventListener('click', async () => {
+		const name = nameInput.value.trim();
+		if (!name) {
+			error.textContent = '氏名を入力してください';
+			error.hidden = false;
+			return;
+		}
+		const status = entrustedInput.checked ? 'entrusted' : 'returned';
+		let saved = false;
+		await withButtonLoading(submitBtn, async () => {
+			try {
+				const res = await callGasApi('setKeyReturn', { eventId: event.id, status, name });
+				if (res.success) {
+					saved = true;
+				} else {
+					error.textContent = res.error || '登録に失敗しました';
+					error.hidden = false;
+				}
+			} catch (e) {
+				error.textContent = '登録に失敗しました';
+				error.hidden = false;
+			}
+		}, '処理中...');
+		if (!saved) return;
+		closeModal();
+		showToast(status === 'entrusted' ? '鍵の委託を登録しました' : '鍵の返却を登録しました');
+		await clearScheduleDeviceCache();
+		if (typeof onDone === 'function') onDone();
+	});
+
+	showModal('鍵の状態を登録', body);
 }
